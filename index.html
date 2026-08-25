@@ -100,6 +100,7 @@
     display:flex; align-items:center; justify-content:center; position:relative;
   }
   .icon-btn svg{width:19px; height:19px;}
+  .plus-btn{background:var(--lime); border-color:var(--lime); color:var(--lime-ink);}
   .dot-badge{
     position:absolute; top:8px; right:8px; width:8px; height:8px; border-radius:50%;
     background:var(--lime); box-shadow:0 0 0 2px var(--slate-600);
@@ -150,6 +151,44 @@
   .hero-eyebrow i{width:6px; height:6px; border-radius:50%; background:var(--lime); display:block;}
   .hero-copy h1{font-size:19px; line-height:1.25;}
   .hero-copy p{font-size:12.5px; color:var(--text-1); margin-top:6px;}
+
+  /* ---------- STAT-GLANCE CARD (référence: карточка погоды/локации) ---------- */
+  .stat-glance{
+    margin-top:12px; background:var(--slate-700); border:1px solid var(--slate-border);
+    border-radius:var(--radius-l); padding:16px 18px;
+  }
+  .stat-glance-top{display:flex; justify-content:space-between; align-items:flex-start;}
+  .sg-label{font-size:11px; color:var(--text-1); font-weight:700; text-transform:uppercase; letter-spacing:.04em;}
+  .sg-city{font-size:17px; font-weight:800; font-family:var(--font-display); margin-top:4px;}
+  .sg-count-wrap{text-align:right;}
+  .sg-count-wrap b{display:block; font-size:26px; font-family:var(--font-display); color:var(--lime); line-height:1;}
+  .sg-count-wrap span{font-size:10.5px; color:var(--text-1); font-weight:600;}
+  .stat-glance-bottom{
+    display:flex; justify-content:space-between; align-items:center; margin-top:14px;
+    padding-top:14px; border-top:1px solid var(--slate-border);
+  }
+  .sg-chip{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text-1);}
+  .sg-chip svg{width:14px; height:14px; color:var(--lime);}
+  .sg-range{font-size:12px; font-weight:700; color:var(--text-0);}
+
+  /* ---------- CATEGORY GRID (référence: сетка Devices) ---------- */
+  .category-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .category-card{
+    background:var(--slate-700); border:1px solid var(--slate-border); border-radius:var(--radius-m);
+    padding:14px; text-align:left; display:flex; flex-direction:column; gap:16px;
+  }
+  .category-card-top{display:flex; justify-content:space-between; align-items:flex-start;}
+  .category-icon{
+    width:38px; height:38px; border-radius:12px; background:var(--slate-600);
+    display:flex; align-items:center; justify-content:center; color:var(--lime);
+  }
+  .category-icon svg{width:18px; height:18px;}
+  .category-count-badge{
+    font-size:10px; font-weight:800; color:var(--lime-ink); background:var(--lime);
+    padding:3px 8px; border-radius:10px;
+  }
+  .category-card b{font-size:13.5px; font-weight:800; line-height:1.25;}
+  .category-card span{font-size:11px; color:var(--text-1); font-weight:600;}
 
   /* ---------- SEARCH BAR ---------- */
   .searchbar{
@@ -467,6 +506,16 @@
   }
   .icon-action-btn svg{width:15px; height:15px;}
   .icon-action-btn.fav-active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
+
+  /* ---------- DIAGNOSTIC BANNER ---------- */
+  .diag-banner{
+    display:flex; gap:12px; align-items:flex-start; background:rgba(255,122,102,.1);
+    border:1px solid rgba(255,122,102,.35); border-radius:18px; padding:14px 16px; margin-top:14px;
+  }
+  .diag-banner svg{width:18px; height:18px; color:var(--coral); flex:none; margin-top:1px;}
+  .diag-banner b{display:block; font-size:13.5px; margin-bottom:4px;}
+  .diag-banner p{font-size:12px; color:var(--text-1); line-height:1.55;}
+  .diag-banner code{background:var(--slate-700); padding:1px 6px; border-radius:6px; font-size:11px;}
 </style>
 </head>
 <body>
@@ -484,7 +533,12 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
       <span class="dot-badge" id="notifyDot" style="display:none"></span>
     </button>
+    <button class="icon-btn plus-btn" onclick="openBotChat()" aria-label="Разместить объявление">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
   </header>
+
+  <div id="diagBanner" style="display:none; padding:0 20px;"></div>
 
   <main>
 
@@ -499,6 +553,29 @@
           <p>Комнаты, квартиры и соседи — смотрите актуальные варианты, ничего добавлять не нужно.</p>
         </div>
       </div>
+
+      <div class="stat-glance" onclick="openHomeMap()">
+        <div class="stat-glance-top">
+          <div>
+            <span class="sg-label">Ближайший город</span>
+            <div class="sg-city" id="sgCity">—</div>
+          </div>
+          <div class="sg-count-wrap">
+            <b id="sgCount">0</b>
+            <span>активных</span>
+          </div>
+        </div>
+        <div class="stat-glance-bottom">
+          <div class="sg-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/></svg>Смотреть на карте</div>
+          <div class="sg-range" id="sgRange">€ — · —</div>
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top:22px;">
+        <h2>Категории</h2>
+        <span class="link" onclick="goTab('search')">Все фильтры →</span>
+      </div>
+      <div class="category-grid" id="categoryGrid"></div>
 
       <div class="searchbar" onclick="goTab('search')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -680,8 +757,8 @@
 
 // ---------- 1. FIREBASE ----------
 // ⚠️ Вставьте сюда конфиг своего проекта Firebase (Project settings → General → Your apps → Web app).
-// Для мини-аппа (только чтение) достаточно публичного client-side конфига — секретный
-// serviceAccountKey.json бота сюда НЕ идёт, это разные вещи.
+// Это НЕ файл serviceAccountKey.json бота — тот секретный и сюда не идёт. Нужен именно
+// публичный client-side конфиг веб-приложения Firebase (apiKey тут открытый и не секретный).
 const firebaseConfig = {
   apiKey: "YOUR_API_KEY",
   authDomain: "YOUR_PROJECT.firebaseapp.com",
@@ -690,8 +767,15 @@ const firebaseConfig = {
   messagingSenderId: "YOUR_SENDER_ID",
   appId: "YOUR_APP_ID",
 };
+// ⚠️ Укажите юзернейм своего бота (без @) — используется для кнопок
+// "Разместить объявление", "Управлять в боте" и "Поддержка".
+const BOT_USERNAME = "YOUR_BOT_USERNAME";
+const SUPPORT_USERNAME = "YOUR_SUPPORT_USERNAME";
+
+const FIREBASE_NOT_CONFIGURED = firebaseConfig.apiKey === "YOUR_API_KEY" || !firebaseConfig.apiKey;
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
+const NON_DIGIT_RE = /\D/g;
 
 // ---------- 2. TELEGRAM WEBAPP ----------
 const tg = window.Telegram?.WebApp;
@@ -782,26 +866,73 @@ let searchMarkers = [];
 function loadListings(){
   const grids = [document.getElementById("homeList"), document.getElementById("searchList")];
   grids.forEach(g => g.innerHTML = skeletonHTML(3));
+  showDiagBanner(); // покажет предупреждение, если Firebase ещё не настроен
+
+  if (FIREBASE_NOT_CONFIGURED) return; // не дёргаем Firestore с фейковым конфигом
 
   db.collection("listings").where("active","==",true)
     .onSnapshot(snap => {
       allListings = snap.docs.map(d => ({id:d.id, ...d.data()}));
       document.getElementById("heroCount").textContent = allListings.length;
+      hideDiagBanner();
       renderCityChips();
       renderFilterOptions();
+      renderCategoryGrid();
+      renderStatGlance();
       renderHome();
       applyFilters();
+      if (mapTabInited) updateMapTab();
+      geocodeMissingListings();
     }, err => {
       console.error("listings snapshot error", err);
+      showDiagBanner(err);
       grids.forEach(g => g.innerHTML = emptyHTML(
         "Не удалось загрузить объявления",
-        "Проверьте конфигурацию Firebase (firebaseConfig) в начале скрипта."
+        err?.code === "permission-denied"
+          ? "Firestore отклонил чтение коллекции listings — проверьте правила безопасности (Security Rules)."
+          : "Проверьте конфигурацию Firebase (firebaseConfig) в начале скрипта."
       ));
     });
 }
 
+// ---------- 4a. DIAGNOSTICS ----------
+// Отвечает на вопрос "почему приложение ничего не находит": показывает точную причину,
+// а не просто пустой экран.
+function showDiagBanner(err){
+  const el = document.getElementById("diagBanner");
+  if (!el) return;
+  let html = "";
+  if (FIREBASE_NOT_CONFIGURED){
+    html = `<div class="diag-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+      <div>
+        <b>Firebase ещё не подключён</b>
+        <p>В начале &lt;script&gt; замените <code>firebaseConfig</code> на реальные значения вашего проекта
+        (Firebase Console → Project settings → Your apps → Web app), и <code>BOT_USERNAME</code> на юзернейм бота.
+        Пока там заглушки <code>YOUR_API_KEY</code> — объявления не могут загрузиться, поэтому список пуст.</p>
+      </div>
+    </div>`;
+  } else if (err){
+    html = `<div class="diag-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+      <div>
+        <b>Firestore вернул ошибку</b>
+        <p>${esc(err.code || err.message || "неизвестная ошибка")}. Если код <code>permission-denied</code> —
+        откройте Security Rules в Firebase Console и разрешите чтение коллекции <code>listings</code>
+        (например: <code>allow read: if true;</code> для активных объявлений).</p>
+      </div>
+    </div>`;
+  }
+  el.innerHTML = html;
+  el.style.display = html ? "block" : "none";
+}
+function hideDiagBanner(){
+  const el = document.getElementById("diagBanner");
+  if (el) el.style.display = "none";
+}
+
 function loadMyListings(){
-  if (!tgUser) return;
+  if (!tgUser || FIREBASE_NOT_CONFIGURED) return;
   db.collection("listings").where("owner_id","==", tgUser.id)
     .onSnapshot(snap => {
       myListings = snap.docs.map(d => ({id:d.id, ...d.data()}));
@@ -810,12 +941,17 @@ function loadMyListings(){
     }, err => console.error("my listings error", err));
 }
 
-// ---------- 4b. GEO HELPERS ----------
-// Возвращает [lat,lng] для объявления: собственные координаты приоритетнее,
-// иначе — центр города (с небольшим случайным, но стабильным смещением,
-// чтобы метки одного города не накладывались друг на друга).
+// ---------- 4b. GEO HELPERS + GEOCODING ----------
+// Собственные lat/lng объявления — приоритет. Если их нет, но адрес геокодирован
+// (через geoCache, см. ниже) — используем найденную точку. Если и этого нет —
+// стабильный джиттер вокруг центра города, чтобы карта не выглядела пустой.
+let geoCache = {};           // id -> [lat,lng], результаты геокодирования (в этой сессии)
+let geocodingQueue = [];
+let geocodingBusy = false;
+
 function getCoords(l){
   if (typeof l.lat === "number" && typeof l.lng === "number") return [l.lat, l.lng];
+  if (geoCache[l.id]) return geoCache[l.id];
   const base = CITY_COORDS[l.city];
   if (!base) return null;
   const seed = hashStr(l.id || "");
@@ -835,7 +971,130 @@ function haversineKm(a, b){
   return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1-s));
 }
 
+// Уточняет реальные координаты по адресу через Nominatim (OpenStreetMap, бесплатно,
+// без ключа). Результаты кэшируются в Firestore ("geocache"), чтобы не бить по API
+// повторно — сначала проверяем кэш, и только если пусто — идём в сеть, с троттлингом
+// 1 запрос/сек (требование политики использования Nominatim).
+function geocodeMissingListings(){
+  const targets = allListings.filter(l =>
+    !(typeof l.lat === "number" && typeof l.lng === "number") &&
+    !geoCache[l.id] && l.address && l.city
+  );
+  targets.forEach(l => { if (!geocodingQueue.find(x => x.id===l.id)) geocodingQueue.push(l); });
+  processGeocodeQueue();
+}
+async function processGeocodeQueue(){
+  if (geocodingBusy) return;
+  geocodingBusy = true;
+  while (geocodingQueue.length){
+    const l = geocodingQueue.shift();
+    try{
+      const coords = await geocodeOne(l);
+      if (coords){
+        geoCache[l.id] = coords;
+        onGeocodeResolved(l.id, coords);
+      }
+    } catch(e){ /* тихо пропускаем — останется fallback на центр города */ }
+    await new Promise(r => setTimeout(r, 1100)); // не чаще 1 запроса/сек
+  }
+  geocodingBusy = false;
+}
+async function geocodeOne(l){
+  const cacheKey = geoCacheKey(l.city, l.address);
+  if (!FIREBASE_NOT_CONFIGURED){
+    try{
+      const doc = await db.collection("geocache").doc(cacheKey).get();
+      if (doc.exists){ const d = doc.data(); return [d.lat, d.lng]; }
+    } catch(e){ /* нет доступа к geocache — просто идём в сеть */ }
+  }
+  const q = encodeURIComponent(`${l.address}, ${l.city}, Italy`);
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`, {
+    headers: {"Accept-Language":"ru"}
+  });
+  const data = await res.json();
+  if (!data || !data[0]) return null;
+  const coords = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+  if (!FIREBASE_NOT_CONFIGURED){
+    db.collection("geocache").doc(cacheKey).set({lat:coords[0], lng:coords[1], q: `${l.address}, ${l.city}`}).catch(()=>{});
+  }
+  return coords;
+}
+function geoCacheKey(city, address){
+  return hashStr(`${city}|${address}`.toLowerCase()).toString(36);
+}
+function onGeocodeResolved(id, coords){
+  // точечно обновляем маркер на активной карте, не перестраивая всё
+  if (searchMap) updateSearchMap(sortListings(currentFilteredList()));
+  if (mapTabInited) updateMapTab();
+  if (currentSheetId === id) openListing(id);
+}
+function currentFilteredList(){
+  return sortListings(allListings.filter(l => {
+    if (filters.city && l.city !== filters.city) return false;
+    if (filters.room && l.room !== filters.room) return false;
+    if (filters.min && (l.price||0) < Number(filters.min)) return false;
+    if (filters.max && (l.price||0) > Number(filters.max)) return false;
+    return true;
+  }));
+}
+
 // ---------- 5. RENDER: HOME ----------
+const ROOM_ICON = {
+  Single:  `<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>`,
+  Double:  `<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 21c1-3.2 3.4-5 6-5s5 1.8 6 5"/><path d="M10 21c1-3.2 3.4-5 6-5s5 1.8 6 5" opacity="0"/>`,
+  Triple:  `<circle cx="7" cy="8" r="2.6"/><circle cx="17" cy="8" r="2.6"/><circle cx="12" cy="7" r="2.6"/><path d="M2 21c.8-3 3-5 5-5M22 21c-.8-3-3-5-5-5M8.5 21c.9-2.6 2-4 3.5-4s2.6 1.4 3.5 4"/>`,
+  Studio:  `<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/>`,
+  "Whole apartment": `<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>`,
+  "Bed place": `<path d="M2 18v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6"/><path d="M2 18v3M22 18v3M2 11V7a2 2 0 0 1 2-2h5v6"/>`,
+};
+function renderCategoryGrid(){
+  const wrap = document.getElementById("categoryGrid");
+  if (!wrap) return;
+  const counts = {};
+  allListings.forEach(l => { counts[l.room] = (counts[l.room]||0) + 1; });
+  const cards = ROOM_TYPES.map(r => ({room:r, label: ROOM_LABEL_RU[r]||r, count: counts[r]||0, icon: ROOM_ICON[r]||ROOM_ICON.Studio}))
+    .sort((a,b) => b.count - a.count);
+  wrap.innerHTML = cards.map(c => `
+    <button class="category-card" onclick="pickCategoryFromHome('${c.room}')">
+      <div class="category-card-top">
+        <div class="category-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${c.icon}</svg></div>
+        <span class="category-count-badge">${c.count}</span>
+      </div>
+      <div><b>${c.label}</b><br><span>${c.count ? "доступно сейчас" : "пока нет вариантов"}</span></div>
+    </button>
+  `).join("");
+}
+function pickCategoryFromHome(room){
+  filters.room = room;
+  haptic("medium");
+  goTab("search");
+  renderFilterOptions();
+  applyFilters();
+}
+
+function renderStatGlance(){
+  const cityEl = document.getElementById("sgCity");
+  const countEl = document.getElementById("sgCount");
+  const rangeEl = document.getElementById("sgRange");
+  if (!cityEl) return;
+  const city = filters.city || mostCommonCity() || "Италия";
+  const inCity = filters.city ? allListings.filter(l => l.city===filters.city) : allListings;
+  cityEl.textContent = city;
+  countEl.textContent = inCity.length;
+  if (inCity.length){
+    const prices = inCity.map(l => l.price||0).filter(Boolean);
+    rangeEl.textContent = prices.length ? `€${Math.min(...prices)} – €${Math.max(...prices)}` : "€ —";
+  } else {
+    rangeEl.textContent = "€ —";
+  }
+}
+function mostCommonCity(){
+  const counts = {};
+  allListings.forEach(l => { if (l.city) counts[l.city] = (counts[l.city]||0)+1; });
+  const sorted = Object.entries(counts).sort((a,b) => b[1]-a[1]);
+  return sorted[0]?.[0];
+}
+
 function renderCityChips(){
   const wrap = document.getElementById("cityChips");
   const cities = [...new Set(allListings.map(l => l.city).filter(Boolean))];
@@ -849,13 +1108,14 @@ function pickCity(c){
   renderCityChips();
   document.getElementById("fCity").value = c;
   renderHome();
+  renderStatGlance();
   applyFilters();
 }
 
 function renderHome(){
   const list = filters.city ? allListings.filter(l => l.city === filters.city) : allListings;
   document.getElementById("homeList").innerHTML = list.length
-    ? list.slice(0,20).map(cardHTML).join("")
+    ? list.slice(0,20).map(l => cardHTML(l)).join("")
     : emptyHTML("Пока пусто", "По этому городу ещё нет объявлений — загляните позже.");
 }
 
@@ -1212,7 +1472,7 @@ function openListing(id){
 
     <div class="sheet-contact">
       ${l.username ? `<a class="contact-btn tg" href="https://t.me/${l.username}" target="_blank">✉️ Telegram</a>` : ""}
-      ${(l.whatsapp || l.phone) ? `<a class="contact-btn wa" href="https://wa.me/${(l.whatsapp||l.phone).replace(/\\D/g,"")}" target="_blank">🟢 WhatsApp</a>` : ""}
+      ${(l.whatsapp || l.phone) ? `<a class="contact-btn wa" href="https://wa.me/${(l.whatsapp||l.phone).replace(NON_DIGIT_RE,"")}" target="_blank">🟢 WhatsApp</a>` : ""}
     </div>
   `;
 
@@ -1294,8 +1554,13 @@ function toggleSetting(key){
     }, {merge:true}).catch(()=>{});
   }
 }
-function openBotChat(){ tg?.close ? tg.openTelegramLink?.("https://t.me/") : null; }
-function openSupport(){ tg?.openTelegramLink?.("https://t.me/"); }
+function openBotChat(){ tg?.openTelegramLink?.(`https://t.me/${BOT_USERNAME}`); }
+function openSupport(){ tg?.openTelegramLink?.(`https://t.me/${SUPPORT_USERNAME}`); }
+function manageListingInBot(id, action){
+  // action: "edit" | "deactivate" | "delete" — открывает чат с ботом с payload, если бот
+  // поддерживает /start edit_<id> и т.д. Если пока не поддерживает, просто откроет чат.
+  tg?.openTelegramLink?.(`https://t.me/${BOT_USERNAME}?start=${action}_${id}`);
+}
 
 function loadUserDoc(){
   if (!tgUser) { renderFavorites(); return; }
