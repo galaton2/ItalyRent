@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -12,6 +11,10 @@
 <!-- Firebase (compat build — без сборщика, всё через <script>) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<!-- Leaflet (карта, OpenStreetMap — бесплатно, без API-ключа) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <style>
   /* ============ TOKENS ============
@@ -362,6 +365,108 @@
   }
   .view-only-note svg{width:16px; height:16px; color:var(--lime); flex:none; margin-top:1px;}
   .view-only-note p{font-size:11.5px; color:var(--text-1); line-height:1.5;}
+
+  /* ---------- VIEW TOGGLE (Список / Карта) + NEAR ME ---------- */
+  .view-toggle-row{display:flex; align-items:center; gap:8px; margin-top:14px;}
+  .view-toggle{
+    flex:1; display:flex; background:var(--slate-700); border:1px solid var(--slate-border);
+    border-radius:14px; padding:4px; gap:2px;
+  }
+  .view-toggle button{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:6px;
+    padding:9px 6px; border-radius:10px; font-size:12.5px; font-weight:700; color:var(--text-1);
+  }
+  .view-toggle button svg{width:14px; height:14px;}
+  .view-toggle button.active{background:var(--lime); color:var(--lime-ink);}
+  .near-me-btn{
+    flex:none; width:42px; height:42px; border-radius:14px; background:var(--slate-700);
+    border:1px solid var(--slate-border); display:flex; align-items:center; justify-content:center;
+    color:var(--text-1); position:relative;
+  }
+  .near-me-btn svg{width:18px; height:18px;}
+  .near-me-btn.active{background:var(--lime); border-color:var(--lime); color:var(--lime-ink);}
+  .near-me-btn.loading svg{animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* ---------- SORT SEGMENTED ---------- */
+  .sort-scroll{display:flex; gap:8px; overflow-x:auto; margin-top:14px; padding-bottom:2px;}
+  .sort-chip{
+    flex:none; display:flex; align-items:center; gap:6px; padding:9px 14px; border-radius:20px;
+    font-size:12.5px; font-weight:700; background:var(--slate-700); border:1px solid var(--slate-border);
+    color:var(--text-1); white-space:nowrap;
+  }
+  .sort-chip.active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
+  .sort-chip svg{width:13px; height:13px;}
+
+  /* ---------- MAP CONTAINERS ---------- */
+  .map-wrap{
+    border-radius:var(--radius-l); overflow:hidden; border:1px solid var(--slate-border);
+    height:420px; position:relative; background:var(--slate-700);
+  }
+  .map-wrap .leaflet-container{background:var(--bg-0); font-family:var(--font-body);}
+  .map-count-pill{
+    position:absolute; top:12px; left:12px; z-index:500; background:rgba(16,21,28,.86);
+    backdrop-filter:blur(10px); color:var(--text-0); font-size:12px; font-weight:700;
+    padding:8px 13px; border-radius:20px; border:1px solid rgba(255,255,255,.1);
+  }
+  .sheet-map{
+    height:160px; border-radius:16px; overflow:hidden; margin-top:18px;
+    border:1px solid var(--slate-border);
+  }
+  .sheet-map .leaflet-container{background:var(--slate-700);}
+
+  /* Leaflet marker: круглая лаймовая метка с ценой */
+  .price-marker{
+    background:var(--ink); color:var(--lime); font-family:var(--font-display); font-weight:800;
+    font-size:11.5px; padding:6px 10px; border-radius:12px; white-space:nowrap;
+    border:2px solid var(--lime); box-shadow:0 6px 14px -4px rgba(0,0,0,.55);
+    transform:translate(-50%,-100%);
+  }
+  .price-marker.mine{border-color:var(--sky); color:var(--sky);}
+  .leaflet-popup-content-wrapper{
+    background:var(--paper); border-radius:16px; padding:0; overflow:hidden;
+  }
+  .leaflet-popup-content{margin:0; width:220px !important;}
+  .leaflet-popup-tip{background:var(--paper);}
+  .map-popup{cursor:pointer;}
+  .map-popup .mp-photo{height:90px; background:var(--slate-500) center/cover no-repeat;}
+  .map-popup .mp-body{padding:10px 12px;}
+  .map-popup .mp-title{font-size:12.5px; font-weight:800; color:var(--ink); line-height:1.3;}
+  .map-popup .mp-price{font-size:12px; font-weight:800; color:var(--ink-soft); margin-top:3px;}
+  .leaflet-control-zoom a{background:var(--slate-700) !important; color:var(--text-0) !important; border-color:var(--slate-border) !important;}
+  .leaflet-control-attribution{background:rgba(16,21,28,.7) !important; color:var(--text-1) !important;}
+  .leaflet-control-attribution a{color:var(--text-1) !important;}
+
+  /* ---------- FAVORITE HEART + CARD BADGES ---------- */
+  .fav-btn{
+    position:absolute; top:8px; right:8px; z-index:2; width:30px; height:30px; border-radius:10px;
+    background:rgba(20,27,36,.55); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center;
+    transition:.15s;
+  }
+  .fav-btn svg{width:15px; height:15px; stroke:#fff; fill:none; stroke-width:2;}
+  .fav-btn.active{background:var(--lime);}
+  .fav-btn.active svg{fill:var(--lime-ink); stroke:var(--lime-ink);}
+  .photo-count-pill{
+    font-size:9.5px; font-weight:800; padding:4px 7px; border-radius:8px;
+    background:rgba(20,27,36,.72); color:#fff; display:flex; align-items:center; gap:3px;
+    position:absolute; bottom:8px; left:8px;
+  }
+  .photo-count-pill svg{width:10px; height:10px;}
+  .new-badge{
+    position:absolute; top:8px; left:8px; font-size:9px; font-weight:800; letter-spacing:.03em;
+    background:var(--lime); color:var(--lime-ink); padding:4px 8px; border-radius:8px;
+  }
+  .listing-photo{position:relative;}
+
+  /* ---------- SHEET EXTRA ACTIONS ---------- */
+  .sheet-secondary-actions{display:flex; gap:10px; margin-top:10px;}
+  .icon-action-btn{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
+    padding:12px; border-radius:14px; font-weight:700; font-size:12.5px;
+    background:var(--slate-700); border:1px solid var(--slate-border); color:var(--text-0);
+  }
+  .icon-action-btn svg{width:15px; height:15px;}
+  .icon-action-btn.fav-active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
 </style>
 </head>
 <body>
@@ -404,7 +509,7 @@
 
       <div class="section-title">
         <h2>Все объявления</h2>
-        <span class="link" onclick="goTab('search')">Фильтры →</span>
+        <span class="link" onclick="openHomeMap()">На карте →</span>
       </div>
       <div class="listing-grid" id="homeList"></div>
     </section>
@@ -443,8 +548,30 @@
         </div>
       </div>
 
-      <div class="section-title"><h2 id="searchCount">Результаты</h2></div>
-      <div class="listing-grid" id="searchList"></div>
+      <div class="sort-scroll" id="sortChips"></div>
+
+      <div class="section-title" style="margin-bottom:0;"><h2 id="searchCount">Результаты</h2></div>
+      <div class="view-toggle-row">
+        <div class="view-toggle">
+          <button id="viewListBtn" class="active" onclick="setResultsView('list')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            Список
+          </button>
+          <button id="viewMapBtn" onclick="setResultsView('map')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+            Карта
+          </button>
+        </div>
+        <button class="near-me-btn" id="nearMeBtn" onclick="toggleNearMe()" aria-label="Рядом со мной">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        </button>
+      </div>
+
+      <div class="listing-grid" id="searchList" style="margin-top:14px;"></div>
+      <div class="map-wrap" id="searchMapWrap" style="display:none; margin-top:14px;">
+        <span class="map-count-pill" id="mapCountPill">0 объявлений</span>
+        <div id="searchMap" style="height:100%;"></div>
+      </div>
     </section>
 
     <!-- ================= NOTIFICATIONS ================= -->
@@ -466,7 +593,11 @@
         <div class="stat-card"><b id="statTotal">0</b><span>ВСЕГО</span></div>
         <div class="stat-card"><b id="statActive">0</b><span>ОПУБЛИКОВАНО</span></div>
         <div class="stat-card"><b id="statPending">0</b><span>НА МОДЕРАЦИИ</span></div>
+        <div class="stat-card"><b id="statFavorites">0</b><span>ИЗБРАННОЕ</span></div>
       </div>
+
+      <div class="section-title"><h2>Избранное</h2><span class="link" id="favCountLink"></span></div>
+      <div class="listing-grid" id="favoritesList"></div>
 
       <div class="section-title"><h2>Мои объявления</h2></div>
       <div class="listing-grid" id="myListingsList"></div>
@@ -552,13 +683,12 @@
 // Для мини-аппа (только чтение) достаточно публичного client-side конфига — секретный
 // serviceAccountKey.json бота сюда НЕ идёт, это разные вещи.
 const firebaseConfig = {
-  apiKey: "AIzaSyAMQiC3mT8TmnpeU34piR4Vugq3QT4X_So",
-  authDomain: "italy-rent.firebaseapp.com",
-  databaseURL: "https://italy-rent-default-rtdb.firebaseio.com",
-  projectId: "italy-rent",
-  storageBucket: "italy-rent.firebasestorage.app",
-  messagingSenderId: "712654556706",
-  appId: "1:712654556706:web:6a1bf74096c5110129847b"
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID",
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
@@ -626,10 +756,27 @@ const ROOM_TYPES = ["Single","Double","Triple","Studio","Whole apartment","Bed p
 const ROOM_LABEL_RU = {Single:"Отдельная",Double:"Двухместная",Triple:"Трёхместная",Studio:"Студия",
   "Whole apartment":"Вся квартира","Bed place":"Койко-место"};
 
+// Координаты городов — используются как запасной вариант для карты, если у
+// объявления нет собственных lat/lng (в схему бота можно добавить эти поля,
+// но мини-апп корректно работает и без них).
+const CITY_COORDS = {
+  Rome:[41.9028,12.4964], Milan:[45.4642,9.19], Bologna:[44.4949,11.3426],
+  Turin:[45.0703,7.6869], Florence:[43.7696,11.2558], Naples:[40.8518,14.2681],
+  Padua:[45.4064,11.8768], Venice:[45.4408,12.3155], Genoa:[44.4056,8.9463],
+  Verona:[45.4384,10.9916], Palermo:[38.1157,13.3615], Bari:[41.1171,16.8719],
+  Pisa:[43.7228,10.4017], Trieste:[45.6495,13.7768], Catania:[37.5079,15.0830],
+};
+
 let allListings = [];         // все активные объявления (кэш из Firestore)
 let myListings = [];          // объявления текущего пользователя (любой статус)
 let filters = {city:"", room:"", min:"", max:"", q:""};
 let settings = {notif:true, haptics:true};
+let favorites = new Set();    // id избранных объявлений (синхронизировано с Firestore)
+let sortMode = "new";         // new | price_asc | price_desc | near
+let userLoc = null;           // {lat,lng} — геопозиция, если пользователь включил "рядом со мной"
+let resultsView = "list";     // list | map
+let searchMap = null, homeMapReady = false;
+let searchMarkers = [];
 
 // ---------- 4. FIRESTORE LOADERS ----------
 function loadListings(){
@@ -661,6 +808,31 @@ function loadMyListings(){
       renderProfileStats();
       renderMyListings();
     }, err => console.error("my listings error", err));
+}
+
+// ---------- 4b. GEO HELPERS ----------
+// Возвращает [lat,lng] для объявления: собственные координаты приоритетнее,
+// иначе — центр города (с небольшим случайным, но стабильным смещением,
+// чтобы метки одного города не накладывались друг на друга).
+function getCoords(l){
+  if (typeof l.lat === "number" && typeof l.lng === "number") return [l.lat, l.lng];
+  const base = CITY_COORDS[l.city];
+  if (!base) return null;
+  const seed = hashStr(l.id || "");
+  const jitter = (n) => ((n % 200) - 100) / 100 * 0.02; // ~±2км
+  return [base[0] + jitter(seed), base[1] + jitter(seed >> 8)];
+}
+function hashStr(s){
+  let h = 0;
+  for (let i=0; i<s.length; i++){ h = (h<<5) - h + s.charCodeAt(i); h |= 0; }
+  return Math.abs(h);
+}
+function haversineKm(a, b){
+  const toRad = d => d * Math.PI/180;
+  const R = 6371;
+  const dLat = toRad(b[0]-a[0]), dLng = toRad(b[1]-a[1]);
+  const s = Math.sin(dLat/2)**2 + Math.cos(toRad(a[0]))*Math.cos(toRad(b[0]))*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1-s));
 }
 
 // ---------- 5. RENDER: HOME ----------
@@ -723,10 +895,148 @@ function applyFilters(){
     return true;
   });
 
+  list = sortListings(list);
+
   document.getElementById("searchCount").textContent = `Результаты · ${list.length}`;
   document.getElementById("searchList").innerHTML = list.length
     ? list.map(cardHTML).join("")
     : emptyHTML("Ничего не найдено", "Попробуйте изменить город, тип жилья или бюджет.");
+
+  updateSearchMap(list);
+  renderSortChips();
+}
+
+function sortListings(list){
+  const copy = [...list];
+  if (sortMode === "price_asc") copy.sort((a,b) => (a.price||0) - (b.price||0));
+  else if (sortMode === "price_desc") copy.sort((a,b) => (b.price||0) - (a.price||0));
+  else if (sortMode === "near" && userLoc){
+    copy.sort((a,b) => {
+      const ca = getCoords(a), cb = getCoords(b);
+      const da = ca ? haversineKm(userLoc, ca) : Infinity;
+      const db = cb ? haversineKm(userLoc, cb) : Infinity;
+      return da - db;
+    });
+  } else {
+    copy.sort((a,b) => (b.created_at?.seconds||0) - (a.created_at?.seconds||0));
+  }
+  return copy;
+}
+
+// ---------- 6b. SORT CHIPS ----------
+const SORT_OPTIONS = [
+  ["new", "Сначала новые"],
+  ["price_asc", "Дешевле"],
+  ["price_desc", "Дороже"],
+];
+function renderSortChips(){
+  const wrap = document.getElementById("sortChips");
+  if (!wrap) return;
+  let opts = [...SORT_OPTIONS];
+  if (userLoc) opts.push(["near", "Ближе всего"]);
+  wrap.innerHTML = opts.map(([val,label]) => `
+    <button class="sort-chip ${sortMode===val?"active":""}" onclick="pickSort('${val}')">${label}</button>
+  `).join("");
+}
+function pickSort(mode){
+  sortMode = mode;
+  haptic("light");
+  applyFilters();
+}
+
+// ---------- 6c. RESULTS VIEW: LIST / MAP ----------
+function setResultsView(view){
+  resultsView = view;
+  haptic("light");
+  document.getElementById("viewListBtn").classList.toggle("active", view==="list");
+  document.getElementById("viewMapBtn").classList.toggle("active", view==="map");
+  document.getElementById("searchList").style.display = view==="list" ? "flex" : "none";
+  document.getElementById("searchMapWrap").style.display = view==="map" ? "block" : "none";
+  if (view === "map") ensureSearchMap();
+}
+
+function ensureSearchMap(){
+  if (searchMap) { setTimeout(() => searchMap.invalidateSize(), 50); return; }
+  searchMap = L.map("searchMap", {zoomControl:true, attributionControl:true}).setView([42.5, 12.5], 5.4);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    attribution: "© OpenStreetMap, © CARTO",
+    maxZoom: 19, subdomains:"abcd"
+  }).addTo(searchMap);
+  setTimeout(() => searchMap.invalidateSize(), 50);
+  updateSearchMap(sortListings(allListings));
+}
+
+function updateSearchMap(list){
+  if (!searchMap) return;
+  searchMarkers.forEach(m => searchMap.removeLayer(m));
+  searchMarkers = [];
+
+  const bounds = [];
+  list.forEach(l => {
+    const coords = getCoords(l);
+    if (!coords) return;
+    const mine = tgUser && l.owner_id === tgUser.id;
+    const icon = L.divIcon({
+      className: "",
+      html: `<div class="price-marker ${mine?"mine":""}">€${l.price ?? "–"}</div>`,
+      iconSize: [0,0],
+    });
+    const marker = L.marker(coords, {icon}).addTo(searchMap);
+    const photo = (l.photos && l.photos[0]) ? l.photos[0] : "";
+    marker.bindPopup(`
+      <div class="map-popup" onclick="closePopupAndOpen('${l.id}')">
+        <div class="mp-photo" style="${photo?`background-image:url('${photo}')`:""}"></div>
+        <div class="mp-body">
+          <div class="mp-title">${esc(l.housing_type||"Жильё")}, ${esc(ROOM_LABEL_RU[l.room]||l.room||"")}</div>
+          <div class="mp-price">€${l.price ?? "–"}/мес · ${esc(l.city||"")}</div>
+        </div>
+      </div>`);
+    searchMarkers.push(marker);
+    bounds.push(coords);
+  });
+
+  document.getElementById("mapCountPill").textContent = `${list.length} ${pluralListings(list.length)}`;
+  if (bounds.length) searchMap.fitBounds(bounds, {padding:[36,36], maxZoom:13});
+}
+function closePopupAndOpen(id){ openListing(id); }
+function pluralListings(n){
+  const m10 = n%10, m100 = n%100;
+  if (m10===1 && m100!==11) return "объявление";
+  if ([2,3,4].includes(m10) && ![12,13,14].includes(m100)) return "объявления";
+  return "объявлений";
+}
+
+// ---------- 6d. NEAR ME ----------
+function toggleNearMe(){
+  const btn = document.getElementById("nearMeBtn");
+  if (userLoc){
+    userLoc = null;
+    sortMode = "new";
+    btn.classList.remove("active");
+    applyFilters();
+    return;
+  }
+  if (!navigator.geolocation){
+    tg?.showAlert?.("Геолокация недоступна в этом браузере.");
+    return;
+  }
+  btn.classList.add("loading");
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLoc = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+      userLoc = [userLoc.lat, userLoc.lng];
+      sortMode = "near";
+      btn.classList.remove("loading");
+      btn.classList.add("active");
+      haptic("medium");
+      applyFilters();
+    },
+    () => {
+      btn.classList.remove("loading");
+      tg?.showAlert?.("Не удалось определить местоположение. Проверьте разрешения.");
+    },
+    {timeout:8000}
+  );
 }
 
 // ---------- 7. RENDER: PROFILE ----------
@@ -746,17 +1056,71 @@ function renderMyListings(){
     : emptyHTML("Пока нет объявлений", "Разместить жильё можно в чате с ботом — кнопка ниже, в настройках.");
 }
 
+// ---------- 7b. FAVORITES ----------
+function renderFavorites(){
+  document.getElementById("statFavorites").textContent = favorites.size;
+  const linkEl = document.getElementById("favCountLink");
+  if (linkEl) linkEl.textContent = favorites.size ? `${favorites.size}` : "";
+
+  const el = document.getElementById("favoritesList");
+  if (!el) return;
+  if (!tgUser){
+    el.innerHTML = emptyHTML("Профиль недоступен", "Откройте мини-приложение из Telegram, чтобы сохранять избранное.");
+    return;
+  }
+  const list = allListings.filter(l => favorites.has(l.id));
+  el.innerHTML = list.length
+    ? list.map(l => cardHTML(l)).join("")
+    : emptyHTML("Пока пусто", "Нажмите на сердечко на карточке объявления, чтобы сохранить его сюда.");
+}
+
+function toggleFavorite(id){
+  if (!tgUser){
+    tg?.showAlert?.("Откройте мини-приложение из Telegram, чтобы сохранять избранное.");
+    return;
+  }
+  haptic("light");
+  if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+  refreshFavoriteUI();
+  db.collection("users").doc(String(tgUser.id)).set({
+    favorites: Array.from(favorites),
+  }, {merge:true}).catch(()=>{});
+}
+
+// Перерисовывает все места, где могут быть отображены сердечки/счётчики,
+// без полной перезагрузки данных из Firestore.
+function refreshFavoriteUI(){
+  renderHome();
+  applyFilters();
+  renderMyListings();
+  renderFavorites();
+}
+
 // ---------- 8. CARD TEMPLATE ----------
 const STATUS_RU = {pending:"На модерации", approved:"Опубликовано", rejected:"Отклонено"};
+const NEW_WINDOW_HOURS = 48; // объявление считается "новым" первые 48 часов
+function isNewListing(l){
+  const ts = l.created_at?.seconds;
+  if (!ts) return false;
+  return (Date.now()/1000 - ts) < NEW_WINDOW_HOURS*3600;
+}
 function cardHTML(l, ownCard){
   const photo = (l.photos && l.photos[0]) ? l.photos[0] : "";
   const bg = photo ? `background-image:url('${photo}')` : "";
   const priceType = l.price_type === "person" ? "/чел" : "";
   const statusLabel = ownCard ? (STATUS_RU[l.status] || "") : "";
+  const isFav = favorites.has(l.id);
+  const photoCount = (l.photos && l.photos.length) || 0;
+  const showNew = !ownCard && isNewListing(l);
   return `
     <div class="listing-card" onclick="openListing('${l.id}')">
       <div class="listing-photo" style="${bg}">
-        ${statusLabel ? `<span class="status">${statusLabel}</span>` : ""}
+        ${statusLabel ? `<span class="status">${statusLabel}</span>` : (showNew ? `<span class="new-badge">NEW</span>` : "")}
+        ${!ownCard ? `
+        <button class="fav-btn ${isFav?"active":""}" onclick="event.stopPropagation(); toggleFavorite('${l.id}')" aria-label="В избранное">
+          <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>` : ""}
+        ${photoCount > 1 ? `<span class="photo-count-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>${photoCount}</span>` : ""}
       </div>
       <div class="listing-body">
         <div class="listing-top">
@@ -794,21 +1158,29 @@ function emptyHTML(title, text){
 function esc(s){ return (s ?? "").toString().replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"}[c])); }
 
 // ---------- 9. LISTING DETAIL SHEET ----------
+let sheetMapInstance = null;
+let currentSheetId = null;
+
 function openListing(id){
   const l = allListings.find(x => x.id===id) || myListings.find(x => x.id===id);
   if (!l) return;
   haptic("medium");
+  currentSheetId = id;
 
   const photos = (l.photos && l.photos.length) ? l.photos : [""];
   const priceType = l.price_type === "person" ? "/чел" : l.price_type === "property" ? "/объект" : "";
   const included = l.included ? "Всё включено" : (l.extra_costs ? `Отдельно: ${esc(l.extra_costs)}` : "Оплачивается отдельно");
   const audience = {all:"Для всех", male:"Только для парней", female:"Только для девушек"}[l.gender] || "Для всех";
+  const coords = getCoords(l);
+  const isFav = favorites.has(l.id);
+  let distanceLine = "";
+  if (userLoc && coords) distanceLine = ` · ${haversineKm(userLoc, coords).toFixed(1)} км от вас`;
 
   document.getElementById("sheetContent").innerHTML = `
     <div class="sheet-gallery">${photos.map(p => `<img src="${p}" onerror="this.style.opacity=0"/>`).join("")}</div>
     <div class="sheet-price">€${l.price ?? "–"}<small>${priceType}/мес</small></div>
     <h2>${esc(l.housing_type||"Жильё")} · ${esc(ROOM_LABEL_RU[l.room]||l.room||"")}</h2>
-    <div class="sheet-loc">📍 ${esc(l.city||"")}${l.address ? ", " + esc(l.address) : ""}</div>
+    <div class="sheet-loc">📍 ${esc(l.city||"")}${l.address ? ", " + esc(l.address) : ""}${distanceLine}</div>
 
     <div class="sheet-facts">
       <div class="fact"><span>Депозит</span><b>€${l.deposit ?? 0}</b></div>
@@ -821,6 +1193,23 @@ function openListing(id){
 
     ${l.description ? `<p class="sheet-desc">${esc(l.description)}</p>` : ""}
 
+    ${coords ? `<div class="sheet-map" id="sheetMap"></div>` : ""}
+
+    <div class="sheet-secondary-actions">
+      <button class="icon-action-btn ${isFav?"fav-active":""}" id="sheetFavBtn" onclick="toggleFavoriteInSheet('${l.id}')">
+        <svg viewBox="0 0 24 24" fill="${isFav?"currentColor":"none"}" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        ${isFav ? "В избранном" : "В избранное"}
+      </button>
+      <button class="icon-action-btn" onclick="shareListing('${l.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+        Поделиться
+      </button>
+      ${coords ? `<a class="icon-action-btn" href="https://www.google.com/maps?q=${coords[0]},${coords[1]}" target="_blank">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        В картах
+      </a>` : ""}
+    </div>
+
     <div class="sheet-contact">
       ${l.username ? `<a class="contact-btn tg" href="https://t.me/${l.username}" target="_blank">✉️ Telegram</a>` : ""}
       ${(l.whatsapp || l.phone) ? `<a class="contact-btn wa" href="https://wa.me/${(l.whatsapp||l.phone).replace(/\\D/g,"")}" target="_blank">🟢 WhatsApp</a>` : ""}
@@ -830,11 +1219,44 @@ function openListing(id){
   document.getElementById("sheetBackdrop").classList.add("open");
   document.getElementById("sheet").classList.add("open");
   tg?.BackButton?.show();
+
+  if (coords){
+    setTimeout(() => {
+      if (sheetMapInstance){ sheetMapInstance.remove(); sheetMapInstance = null; }
+      const mapEl = document.getElementById("sheetMap");
+      if (!mapEl) return;
+      sheetMapInstance = L.map("sheetMap", {zoomControl:false, attributionControl:false, dragging:false, scrollWheelZoom:false, touchZoom:false, doubleClickZoom:false}).setView(coords, 14);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {maxZoom:19, subdomains:"abcd"}).addTo(sheetMapInstance);
+      L.marker(coords, {icon: L.divIcon({className:"", html:`<div class="price-marker">€${l.price ?? "–"}</div>`, iconSize:[0,0]})}).addTo(sheetMapInstance);
+      setTimeout(() => sheetMapInstance.invalidateSize(), 60);
+    }, 80);
+  }
 }
+
+function toggleFavoriteInSheet(id){
+  toggleFavorite(id);
+  if (currentSheetId === id) openListing(id); // перерисовать состояние кнопки
+}
+
+function shareListing(id){
+  const l = allListings.find(x => x.id===id) || myListings.find(x => x.id===id);
+  if (!l) return;
+  const text = `${l.housing_type||"Жильё"}, ${ROOM_LABEL_RU[l.room]||l.room||""} · ${l.city||""} · €${l.price ?? "–"}/мес`;
+  if (tg?.switchInlineQuery){
+    tg.switchInlineQuery(text, ["users","groups"]);
+  } else if (navigator.share){
+    navigator.share({title:"Italy Housing", text}).catch(()=>{});
+  } else if (navigator.clipboard){
+    navigator.clipboard.writeText(text).then(() => tg?.showAlert?.("Скопировано в буфер обмена"));
+  }
+}
+
 function closeSheet(){
   document.getElementById("sheetBackdrop").classList.remove("open");
   document.getElementById("sheet").classList.remove("open");
   tg?.BackButton?.hide();
+  if (sheetMapInstance){ sheetMapInstance.remove(); sheetMapInstance = null; }
+  currentSheetId = null;
 }
 
 // ---------- 10. NOTIFICATIONS ----------
@@ -875,6 +1297,28 @@ function toggleSetting(key){
 function openBotChat(){ tg?.close ? tg.openTelegramLink?.("https://t.me/") : null; }
 function openSupport(){ tg?.openTelegramLink?.("https://t.me/"); }
 
+function loadUserDoc(){
+  if (!tgUser) { renderFavorites(); return; }
+  db.collection("users").doc(String(tgUser.id)).onSnapshot(doc => {
+    const data = doc.data() || {};
+    if (typeof data.mini_app_notif === "boolean") settings.notif = data.mini_app_notif;
+    if (typeof data.mini_app_haptics === "boolean") settings.haptics = data.mini_app_haptics;
+    document.getElementById("switchNotif")?.classList.toggle("on", settings.notif);
+    document.getElementById("switchHaptics")?.classList.toggle("on", settings.haptics);
+
+    favorites = new Set(data.favorites || []);
+    refreshFavoriteUI();
+  }, err => {
+    console.error("user doc error", err);
+    renderFavorites();
+  });
+}
+
+function openHomeMap(){
+  goTab("search");
+  setResultsView("map");
+}
+
 // ---------- 12. TABS ----------
 function goTab(name){
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
@@ -891,6 +1335,7 @@ function goTab(name){
   loadListings();
   loadMyListings();
   loadNotifications();
+  loadUserDoc();
 })();
 </script>
 </body>
