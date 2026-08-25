@@ -699,8 +699,8 @@
         </div>
       </div>
 
-      <!-- Плавающая шторка результатов: свёрнута по умолчанию (горизонтальная лента), тап — разворачивает список -->
-      <div class="results-drawer" id="resultsDrawer">
+      <!-- Плавающая шторка результатов: развёрнута по умолчанию (список сразу виден), тап по ручке — сворачивает в ленту -->
+      <div class="results-drawer expanded" id="resultsDrawer">
         <div class="drawer-handle" onclick="toggleDrawer()">
           <div class="drawer-grip"></div>
           <div class="drawer-count-row">
@@ -1066,7 +1066,7 @@ let settings = {notif:true, haptics:true};
 let favorites = new Set();    // id избранных объявлений (синхронизировано с Firestore)
 let sortMode = "new";         // new | price_asc | price_desc | near
 let userLoc = null;           // [lat,lng] — геопозиция, если пользователь включил "рядом со мной"
-let drawerExpanded = false;
+let drawerExpanded = true;
 let filterSheetOpenState = false;
 let searchMap = null, clusterGroup = null, meMarker = null, currentTileLayer = null, currentMapStyle = "dark";
 
@@ -1795,6 +1795,10 @@ function openListing(id){
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
         Поделиться
       </button>
+      <button class="icon-action-btn" onclick="openListingPhotosInBot('${l.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 15-4.3-3.6a2 2 0 0 0-2.6 0L8 16"/></svg>
+        Фото в боте
+      </button>
       ${coords ? `<a class="icon-action-btn" href="https://www.google.com/maps?q=${coords[0]},${coords[1]}" target="_blank">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
         В картах
@@ -1890,6 +1894,13 @@ function openBotChat(){ tg?.openTelegramLink?.(`https://t.me/${BOT_USERNAME}`); 
 function openSupport(){ tg?.openTelegramLink?.(`https://t.me/${SUPPORT_USERNAME}`); }
 function manageListingInBot(id, action){
   tg?.openTelegramLink?.(`https://t.me/${BOT_USERNAME}?start=${action}_${id}`);
+}
+// Открывает бота по deep link t.me/BOT_USERNAME?start=img_{ID_товара} — бот в ответ
+// пришлёт все фото этого объявления альбомом прямо в чат (см. italy_housing_bot.py,
+// обработчик /start с payload "img_").
+function openListingPhotosInBot(id){
+  haptic("light");
+  manageListingInBot(id, "img");
 }
 
 function loadUserDoc(){
