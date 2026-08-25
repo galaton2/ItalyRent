@@ -15,19 +15,20 @@
 <!-- Leaflet (карта, OpenStreetMap — бесплатно, без API-ключа) -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Leaflet.markercluster — красивая кластеризация меток на карте -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
 <style>
-  /* ============ TOKENS ============
-     Палитра и формы взяты из референса: глубокий сине-стальной "slate",
-     один яркий лаймовый акцент (как индикатор CAQI), белые карточки-плашки
-     поверх тёмного фона, крупные скруглённые углы, мягкий свет.
-  */
+  /* ============ TOKENS ============ */
   :root{
     --bg-0:#141b24;
     --bg-1:#1c2531;
     --slate-700:#25313f;
     --slate-600:#2e3c4c;
     --slate-500:#3c4d60;
+    --slate-400:#546274;
     --slate-border:#3a4757;
     --lime:#d8ff3e;
     --lime-dim:#c8ee2e;
@@ -79,7 +80,7 @@
 
   /* ---------- TOPBAR ---------- */
   .topbar{
-    position:sticky; top:0; z-index:20;
+    position:sticky; top:0; z-index:50;
     display:flex; align-items:center; gap:12px;
     padding:calc(env(safe-area-inset-top) + 14px) 20px 14px;
     background:linear-gradient(180deg, var(--bg-0) 60%, transparent);
@@ -119,59 +120,40 @@
   .section-title h2{font-size:17px;}
   .section-title .link{font-size:13px; color:var(--lime); font-weight:600;}
 
-  /* ---------- HERO / STAT CARD (сигнатурный элемент, как круг CAQI) ---------- */
-  .hero{
+  /* ---------- STAT-GLANCE (заменяет собой прежний "hero"; открывает домашний экран) ---------- */
+  .stat-glance{
     margin-top:6px;
-    border-radius:var(--radius-xl);
     background:linear-gradient(155deg, var(--slate-600), var(--slate-700));
     border:1px solid var(--slate-border);
-    padding:22px;
-    display:flex; align-items:center; gap:18px;
+    border-radius:var(--radius-xl); padding:20px;
     position:relative; overflow:hidden;
   }
-  .hero::after{
+  .stat-glance::after{
     content:""; position:absolute; inset:-40% -20% auto auto; width:220px; height:220px;
-    background:radial-gradient(circle, rgba(216,255,62,.16), transparent 70%);
+    background:radial-gradient(circle, rgba(216,255,62,.16), transparent 70%); pointer-events:none;
   }
-  .hero-badge{
-    flex:none; width:96px; height:96px; border-radius:50%;
-    background:radial-gradient(circle at 32% 28%, #ecffa0, var(--lime) 60%, var(--lime-dim));
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    color:var(--lime-ink); box-shadow:0 10px 24px -8px rgba(216,255,62,.55);
+  .stat-glance-top{display:flex; justify-content:space-between; align-items:flex-start; position:relative; z-index:1;}
+  .sg-label-row{display:flex; align-items:center; gap:8px;}
+  .sg-label{font-size:11px; color:var(--text-1); font-weight:700; text-transform:uppercase; letter-spacing:.05em;}
+  .sg-locate-btn{
+    width:26px; height:26px; border-radius:9px; background:rgba(216,255,62,.14);
+    border:1px solid rgba(216,255,62,.3); display:flex; align-items:center; justify-content:center; flex:none;
   }
-  .hero-badge b{font-size:30px; line-height:1; font-family:var(--font-display);}
-  .hero-badge span{font-size:10px; font-weight:700; letter-spacing:.04em; margin-top:2px;}
-  .hero-copy{flex:1; position:relative; z-index:1;}
-  .hero-eyebrow{
-    display:inline-flex; align-items:center; gap:6px;
-    font-size:11px; font-weight:700; color:var(--lime);
-    background:rgba(216,255,62,.12); border:1px solid rgba(216,255,62,.3);
-    padding:4px 10px; border-radius:20px; margin-bottom:10px;
-  }
-  .hero-eyebrow i{width:6px; height:6px; border-radius:50%; background:var(--lime); display:block;}
-  .hero-copy h1{font-size:19px; line-height:1.25;}
-  .hero-copy p{font-size:12.5px; color:var(--text-1); margin-top:6px;}
-
-  /* ---------- STAT-GLANCE CARD (référence: карточка погоды/локации) ---------- */
-  .stat-glance{
-    margin-top:12px; background:var(--slate-700); border:1px solid var(--slate-border);
-    border-radius:var(--radius-l); padding:16px 18px;
-  }
-  .stat-glance-top{display:flex; justify-content:space-between; align-items:flex-start;}
-  .sg-label{font-size:11px; color:var(--text-1); font-weight:700; text-transform:uppercase; letter-spacing:.04em;}
-  .sg-city{font-size:17px; font-weight:800; font-family:var(--font-display); margin-top:4px;}
+  .sg-locate-btn svg{width:13px; height:13px; color:var(--lime);}
+  .sg-locate-btn.loading svg{animation:spin 1s linear infinite;}
+  .sg-city{font-size:20px; font-weight:800; font-family:var(--font-display); margin-top:6px; cursor:pointer;}
   .sg-count-wrap{text-align:right;}
-  .sg-count-wrap b{display:block; font-size:26px; font-family:var(--font-display); color:var(--lime); line-height:1;}
+  .sg-count-wrap b{display:block; font-size:28px; font-family:var(--font-display); color:var(--lime); line-height:1;}
   .sg-count-wrap span{font-size:10.5px; color:var(--text-1); font-weight:600;}
   .stat-glance-bottom{
-    display:flex; justify-content:space-between; align-items:center; margin-top:14px;
-    padding-top:14px; border-top:1px solid var(--slate-border);
+    display:flex; justify-content:space-between; align-items:center; margin-top:16px;
+    padding-top:16px; border-top:1px solid rgba(255,255,255,.08); position:relative; z-index:1;
   }
-  .sg-chip{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text-1);}
+  .sg-chip{display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:var(--text-1); cursor:pointer;}
   .sg-chip svg{width:14px; height:14px; color:var(--lime);}
-  .sg-range{font-size:12px; font-weight:700; color:var(--text-0);}
+  .sg-range{font-size:12.5px; font-weight:700; color:var(--text-0);}
 
-  /* ---------- CATEGORY GRID (référence: сетка Devices) ---------- */
+  /* ---------- CATEGORY GRID ---------- */
   .category-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
   .category-card{
     background:var(--slate-700); border:1px solid var(--slate-border); border-radius:var(--radius-m);
@@ -190,7 +172,7 @@
   .category-card b{font-size:13.5px; font-weight:800; line-height:1.25;}
   .category-card span{font-size:11px; color:var(--text-1); font-weight:600;}
 
-  /* ---------- SEARCH BAR ---------- */
+  /* ---------- SEARCH BAR (превью на главной) ---------- */
   .searchbar{
     margin-top:16px; display:flex; align-items:center; gap:10px;
     background:var(--slate-700); border:1px solid var(--slate-border);
@@ -212,19 +194,22 @@
   }
   .chip.active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
 
+  /* ---------- LISTING PHOTO (с плейсхолдером, если фото нет/битое) ---------- */
+  .listing-photo{position:relative; background:var(--slate-500); overflow:hidden;}
+  .lp-placeholder{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.28);}
+  .lp-placeholder svg{width:26px; height:26px;}
+  .lp-img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+
   /* ---------- LISTING CARDS ---------- */
   .listing-grid{display:flex; flex-direction:column; gap:12px;}
   .listing-card{
     display:flex; gap:0; background:var(--paper); border-radius:var(--radius-l);
     overflow:hidden; color:var(--ink); position:relative;
   }
-  .listing-photo{
-    width:108px; flex:none; background:var(--slate-500) center/cover no-repeat;
-    display:flex; align-items:flex-start; justify-content:flex-end; padding:8px;
-  }
+  .listing-photo.card-photo{width:108px; flex:none; display:flex; align-items:flex-start; justify-content:flex-end; padding:8px;}
   .listing-photo .status{
     font-size:9.5px; font-weight:800; padding:4px 8px; border-radius:8px;
-    background:rgba(20,27,36,.72); color:var(--lime); letter-spacing:.02em;
+    background:rgba(20,27,36,.72); color:var(--lime); letter-spacing:.02em; position:relative; z-index:2;
   }
   .listing-body{flex:1; padding:12px 14px; min-width:0;}
   .listing-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
@@ -248,9 +233,7 @@
   }
   @keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
 
-  .empty{
-    text-align:center; padding:52px 20px; color:var(--text-1);
-  }
+  .empty{text-align:center; padding:52px 20px; color:var(--text-1);}
   .empty .glyph{
     width:64px; height:64px; margin:0 auto 16px; border-radius:20px;
     background:var(--slate-700); border:1px solid var(--slate-border);
@@ -259,17 +242,100 @@
   .empty .glyph svg{width:26px; height:26px; color:var(--lime);}
   .empty h3{color:var(--text-0); font-size:15px; margin-bottom:6px;}
   .empty p{font-size:12.5px; line-height:1.5;}
+  .empty.on-map{color:var(--text-1);}
+  .empty.on-map .glyph{background:var(--slate-600);}
 
-  /* ---------- SEARCH SCREEN: filters ---------- */
+  /* ---------- SEARCH SCREEN: full-bleed map ---------- */
+  #screen-search{padding-top:4px;}
+  .search-map-screen{
+    position:relative; margin:0 -20px; width:calc(100% + 40px);
+    height:calc(100svh - 210px); min-height:380px;
+    background:var(--slate-700); overflow:hidden;
+  }
+  .search-map-screen .leaflet-container{background:var(--bg-0); font-family:var(--font-body); height:100%;}
+  .map-top-row{
+    position:absolute; top:14px; left:16px; right:16px; z-index:1000;
+    display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none;
+  }
+  .map-top-row > *{pointer-events:all;}
+  .map-count-pill{
+    background:rgba(16,21,28,.86); backdrop-filter:blur(10px); color:var(--text-0); font-size:12.5px; font-weight:700;
+    padding:10px 15px; border-radius:20px; border:1px solid rgba(255,255,255,.1);
+    display:flex; align-items:center; gap:7px;
+  }
+  .map-count-pill svg{width:14px; height:14px; color:var(--lime);}
+  .filter-fab{
+    display:flex; align-items:center; gap:8px; background:var(--lime); color:var(--lime-ink);
+    font-size:12.5px; font-weight:800; padding:10px 16px 10px 13px; border-radius:20px;
+    box-shadow:0 10px 22px -8px rgba(216,255,62,.55); position:relative;
+  }
+  .filter-fab svg{width:15px; height:15px;}
+  .filter-fab .fab-badge{
+    position:absolute; top:-5px; right:-5px; background:var(--ink); color:var(--lime);
+    font-size:10px; font-weight:800; min-width:17px; height:17px; border-radius:9px;
+    display:flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid var(--bg-0);
+  }
+  .map-side-controls{
+    position:absolute; right:14px; bottom:14px; z-index:1000;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .map-round-btn{
+    width:42px; height:42px; border-radius:14px; background:rgba(16,21,28,.86); backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; color:var(--text-0);
+  }
+  .map-round-btn svg{width:18px; height:18px;}
+  .map-round-btn.active{background:var(--lime); border-color:var(--lime); color:var(--lime-ink);}
+  .map-round-btn.loading svg{animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .map-loading-veil{
+    position:absolute; inset:0; z-index:900; display:flex; align-items:center; justify-content:center;
+    background:var(--slate-700); color:var(--text-1); font-size:12.5px; font-weight:600; gap:8px;
+  }
+
+  /* ---------- RESULTS DRAWER (плавающая шторка со списком поверх карты) ---------- */
+  .results-drawer{
+    position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + var(--tabbar-h) + 22px);
+    max-width:488px; margin:0 auto; z-index:900;
+    background:var(--bg-1); border:1px solid var(--slate-border); border-radius:22px;
+    box-shadow:0 -14px 34px -12px rgba(0,0,0,.55);
+    overflow:hidden; display:flex; flex-direction:column;
+    height:126px; transition:height .32s cubic-bezier(.22,.68,0,1);
+  }
+  .results-drawer.expanded{height:min(64vh, 520px);}
+  .drawer-handle{padding:10px 16px 10px; cursor:pointer; flex:none;}
+  .drawer-grip{width:36px; height:4px; border-radius:3px; background:var(--slate-500); margin:0 auto 10px;}
+  .drawer-count-row{display:flex; justify-content:space-between; align-items:center;}
+  .drawer-count-row b{font-size:13.5px; font-weight:800;}
+  .drawer-count-row .chev{width:16px; height:16px; color:var(--text-1); transition:transform .3s;}
+  .results-drawer.expanded .drawer-count-row .chev{transform:rotate(180deg);}
+  .drawer-peek-scroll{display:flex; gap:10px; overflow-x:auto; padding:0 16px 16px;}
+  .results-drawer.expanded .drawer-peek-scroll{display:none;}
+  .drawer-full-list{display:none; flex:1; overflow-y:auto; padding:0 16px 16px; flex-direction:column; gap:10px;}
+  .results-drawer.expanded .drawer-full-list{display:flex;}
+
+  .mini-card{
+    flex:none; width:150px; background:var(--paper); border-radius:16px; overflow:hidden; color:var(--ink); cursor:pointer;
+  }
+  .mini-card .listing-photo{height:92px;}
+  .mini-card .mc-body{padding:9px 10px 11px;}
+  .mini-card .mc-title{font-size:11.5px; font-weight:800; line-height:1.25;}
+  .mini-card .mc-price{font-size:11.5px; font-weight:800; color:var(--ink-soft); margin-top:3px;}
+
+  /* ---------- FILTER SHEET ---------- */
+  .filter-sheet .sheet-scroll{padding:6px 20px 30px;}
+  .filter-sheet-title{display:flex; align-items:center; justify-content:space-between; margin:6px 0 18px;}
+  .filter-sheet-title h2{font-size:18px;}
+  .filter-reset{font-size:12.5px; font-weight:700; color:var(--coral);}
   .filter-block{
     background:var(--slate-700); border:1px solid var(--slate-border);
     border-radius:var(--radius-l); padding:16px; margin-top:14px;
   }
+  .filter-block:first-of-type{margin-top:0;}
   .filter-row{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;}
   .filter-row:last-child{margin-bottom:0;}
   .filter-label{font-size:12px; font-weight:700; color:var(--text-1); text-transform:uppercase; letter-spacing:.04em;}
-  .segmented{display:flex; background:var(--slate-600); border-radius:12px; padding:3px; gap:2px;}
-  .segmented button{flex:1; padding:8px 6px; border-radius:9px; font-size:12px; font-weight:700; color:var(--text-1);}
+  .segmented{display:flex; flex-wrap:wrap; background:var(--slate-600); border-radius:12px; padding:3px; gap:2px;}
+  .segmented button{flex:1; min-width:31%; padding:8px 6px; border-radius:9px; font-size:12px; font-weight:700; color:var(--text-1);}
   .segmented button.active{background:var(--lime); color:var(--lime-ink);}
   .range-row{display:flex; align-items:center; gap:10px;}
   .range-input{
@@ -277,38 +343,64 @@
     color:var(--text-0); font-size:13px; padding:9px 10px; text-align:center; outline:none;
   }
   select.range-input{appearance:none; -webkit-appearance:none; width:auto; flex:1;}
+  .sort-scroll{display:flex; gap:8px; overflow-x:auto; margin-top:0; padding-bottom:2px;}
+  .sort-chip{
+    flex:none; display:flex; align-items:center; gap:6px; padding:9px 14px; border-radius:20px;
+    font-size:12.5px; font-weight:700; background:var(--slate-600); border:1px solid var(--slate-border);
+    color:var(--text-1); white-space:nowrap;
+  }
+  .sort-chip.active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
   .apply-btn{
-    width:100%; margin-top:14px; padding:14px; border-radius:14px;
+    width:100%; margin-top:18px; padding:15px; border-radius:14px;
     background:var(--lime); color:var(--lime-ink); font-weight:800; font-size:14px;
   }
 
-  /* ---------- PROFILE ---------- */
-  .profile-head{
-    display:flex; flex-direction:column; align-items:center; text-align:center; margin-top:8px;
+  /* ---------- PROFILE (гармоничный редизайн) ---------- */
+  .profile-hero{display:flex; flex-direction:column; align-items:center; text-align:center; margin-top:10px;}
+  .avatar-ring{
+    width:96px; height:96px; border-radius:30px; padding:3px;
+    background:conic-gradient(from 200deg, var(--lime), #7fe6b8, var(--sky), var(--lime));
   }
   .profile-avatar{
-    width:84px; height:84px; border-radius:26px; object-fit:cover;
-    background:var(--slate-600); border:1px solid var(--slate-border);
+    width:100%; height:100%; border-radius:26px; object-fit:cover;
+    background:var(--slate-600);
     display:flex; align-items:center; justify-content:center;
     font-size:28px; font-weight:800; color:var(--lime); font-family:var(--font-display);
   }
-  .profile-head h1{font-size:19px; margin-top:14px;}
-  .profile-head .handle{font-size:13px; color:var(--text-1); margin-top:3px;}
-
-  .stat-row{display:flex; gap:10px; margin-top:20px;}
-  .stat-card{
-    flex:1; background:var(--slate-700); border:1px solid var(--slate-border);
-    border-radius:var(--radius-m); padding:14px 10px; text-align:center;
+  .profile-hero h1{font-size:20px; margin-top:16px;}
+  .handle-chip{
+    margin-top:8px; display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700;
+    color:var(--text-1); background:var(--slate-700); border:1px solid var(--slate-border);
+    padding:6px 13px; border-radius:16px;
   }
-  .stat-card b{display:block; font-size:20px; font-family:var(--font-display); color:var(--lime);}
-  .stat-card span{font-size:10.5px; color:var(--text-1); font-weight:600;}
 
-  .settings-list{margin-top:22px; display:flex; flex-direction:column; gap:8px;}
-  .settings-item{
-    display:flex; align-items:center; gap:12px;
-    background:var(--slate-700); border:1px solid var(--slate-border);
-    border-radius:16px; padding:13px 14px;
+  .profile-stats-card{
+    margin-top:22px; display:flex; align-items:stretch;
+    background:linear-gradient(155deg, var(--slate-600), var(--slate-700));
+    border:1px solid var(--slate-border); border-radius:var(--radius-l); padding:16px 6px;
+    position:relative; overflow:hidden;
   }
+  .profile-stats-card::after{
+    content:""; position:absolute; inset:-50% -10% auto auto; width:180px; height:180px;
+    background:radial-gradient(circle, rgba(216,255,62,.12), transparent 70%); pointer-events:none;
+  }
+  .ps-item{flex:1; text-align:center; position:relative; z-index:1;}
+  .ps-item b{display:block; font-size:21px; font-family:var(--font-display); color:var(--lime); line-height:1;}
+  .ps-item span{font-size:10px; color:var(--text-1); font-weight:700; margin-top:5px; display:block; text-transform:uppercase; letter-spacing:.02em;}
+  .ps-div{width:1px; background:rgba(255,255,255,.1); margin:2px 0;}
+
+  .fav-scroll{display:flex; gap:12px; overflow-x:auto; padding-bottom:2px;}
+
+  .settings-group{
+    margin-top:14px; background:var(--slate-700); border:1px solid var(--slate-border);
+    border-radius:var(--radius-l); overflow:hidden;
+  }
+  .settings-row{
+    display:flex; align-items:center; gap:12px; padding:14px 16px;
+    border-bottom:1px solid var(--slate-border);
+  }
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row:active{background:rgba(255,255,255,.03);}
   .settings-icon{
     width:34px; height:34px; border-radius:11px; background:var(--slate-600);
     display:flex; align-items:center; justify-content:center; flex:none;
@@ -317,21 +409,23 @@
   .settings-text{flex:1;}
   .settings-text b{display:block; font-size:13.5px; font-weight:700;}
   .settings-text span{font-size:11px; color:var(--text-1);}
-  .switch{
-    width:42px; height:25px; border-radius:14px; background:var(--slate-500); position:relative; flex:none; transition:.2s;
-  }
-  .switch::after{
-    content:""; position:absolute; top:2.5px; left:3px; width:20px; height:20px; border-radius:50%;
-    background:#fff; transition:.2s;
-  }
+  .switch{width:42px; height:25px; border-radius:14px; background:var(--slate-500); position:relative; flex:none; transition:.2s;}
+  .switch::after{content:""; position:absolute; top:2.5px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.2s;}
   .switch.on{background:var(--lime);}
   .switch.on::after{left:19px;}
   .chevron{width:15px; height:15px; color:var(--text-1); flex:none;}
 
-  /* ---------- TABBAR (капсула, как на референсе) ---------- */
+  .view-only-note{
+    display:flex; gap:10px; align-items:flex-start; background:rgba(216,255,62,.08);
+    border:1px solid rgba(216,255,62,.25); border-radius:16px; padding:12px 14px; margin-top:16px;
+  }
+  .view-only-note svg{width:16px; height:16px; color:var(--lime); flex:none; margin-top:1px;}
+  .view-only-note p{font-size:11.5px; color:var(--text-1); line-height:1.5;}
+
+  /* ---------- TABBAR ---------- */
   .tabbar{
     position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 14px);
-    display:flex; justify-content:center; z-index:30; pointer-events:none;
+    display:flex; justify-content:center; z-index:1200; pointer-events:none;
   }
   .tabbar-inner{
     pointer-events:all;
@@ -351,14 +445,14 @@
     background:var(--coral); box-shadow:0 0 0 2px rgba(16,21,28,.86);
   }
 
-  /* ---------- LISTING SHEET (детальная карточка) ---------- */
+  /* ---------- SHEETS (детальная карточка / фильтры) ---------- */
   .sheet-backdrop{
-    position:fixed; inset:0; background:rgba(8,11,15,.66); z-index:40;
+    position:fixed; inset:0; background:rgba(8,11,15,.66); z-index:1300;
     opacity:0; pointer-events:none; transition:opacity .25s;
   }
   .sheet-backdrop.open{opacity:1; pointer-events:all;}
   .sheet{
-    position:fixed; left:0; right:0; bottom:0; z-index:41; max-width:520px; margin:0 auto;
+    position:fixed; left:0; right:0; bottom:0; z-index:1301; max-width:520px; margin:0 auto;
     background:var(--bg-1); border-radius:26px 26px 0 0; border:1px solid var(--slate-border); border-bottom:none;
     max-height:88vh; transform:translateY(102%); transition:transform .32s cubic-bezier(.22,.68,0,1);
     display:flex; flex-direction:column; overflow:hidden;
@@ -366,13 +460,12 @@
   .sheet.open{transform:translateY(0);}
   .sheet-grip{width:38px; height:4px; border-radius:3px; background:var(--slate-500); margin:12px auto 4px;}
   .sheet-scroll{overflow-y:auto; padding:4px 20px 26px;}
-  .sheet-gallery{
-    display:flex; gap:8px; overflow-x:auto; margin:14px -20px 16px; padding:0 20px; scroll-snap-type:x mandatory;
+  .sheet-gallery{display:flex; gap:8px; overflow-x:auto; margin:14px -20px 16px; padding:0 20px; scroll-snap-type:x mandatory;}
+  .sheet-gallery .gallery-item{
+    flex:none; width:78%; aspect-ratio:4/3; border-radius:18px; scroll-snap-align:start;
+    background:var(--slate-600); position:relative; overflow:hidden;
   }
-  .sheet-gallery img{
-    flex:none; width:78%; aspect-ratio:4/3; object-fit:cover; border-radius:18px;
-    scroll-snap-align:start; background:var(--slate-600);
-  }
+  .sheet-gallery img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
   .sheet-price{
     display:inline-flex; align-items:baseline; gap:4px; background:var(--lime); color:var(--lime-ink);
     padding:8px 14px; border-radius:14px; font-weight:800; font-size:16px; font-family:var(--font-display);
@@ -386,75 +479,27 @@
   .fact b{display:block; font-size:14px; margin-top:4px;}
   .sheet-desc{font-size:13.5px; line-height:1.6; color:var(--text-1); margin-top:18px;}
   .sheet-contact{display:flex; gap:10px; margin-top:20px;}
-  .contact-btn{
-    flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
-    padding:14px; border-radius:16px; font-weight:800; font-size:13.5px;
-  }
+  .contact-btn{flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; border-radius:16px; font-weight:800; font-size:13.5px;}
   .contact-btn.tg{background:var(--sky); color:#0b1a2e;}
   .contact-btn.wa{background:#3ddc84; color:#062012;}
   .close-btn{
     position:absolute; top:14px; right:16px; width:34px; height:34px; border-radius:12px;
-    background:var(--slate-700); border:1px solid var(--slate-border); display:flex; align-items:center; justify-content:center;
+    background:var(--slate-700); border:1px solid var(--slate-border); display:flex; align-items:center; justify-content:center; z-index:2;
   }
   .close-btn svg{width:14px; height:14px;}
 
-  .view-only-note{
-    display:flex; gap:10px; align-items:flex-start; background:rgba(216,255,62,.08);
-    border:1px solid rgba(216,255,62,.25); border-radius:16px; padding:12px 14px; margin-top:16px;
+  .sheet-secondary-actions{display:flex; gap:10px; margin-top:10px;}
+  .icon-action-btn{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
+    padding:12px; border-radius:14px; font-weight:700; font-size:12.5px;
+    background:var(--slate-700); border:1px solid var(--slate-border); color:var(--text-0);
   }
-  .view-only-note svg{width:16px; height:16px; color:var(--lime); flex:none; margin-top:1px;}
-  .view-only-note p{font-size:11.5px; color:var(--text-1); line-height:1.5;}
-
-  /* ---------- VIEW TOGGLE (Список / Карта) + NEAR ME ---------- */
-  .view-toggle-row{display:flex; align-items:center; gap:8px; margin-top:14px;}
-  .view-toggle{
-    flex:1; display:flex; background:var(--slate-700); border:1px solid var(--slate-border);
-    border-radius:14px; padding:4px; gap:2px;
-  }
-  .view-toggle button{
-    flex:1; display:flex; align-items:center; justify-content:center; gap:6px;
-    padding:9px 6px; border-radius:10px; font-size:12.5px; font-weight:700; color:var(--text-1);
-  }
-  .view-toggle button svg{width:14px; height:14px;}
-  .view-toggle button.active{background:var(--lime); color:var(--lime-ink);}
-  .near-me-btn{
-    flex:none; width:42px; height:42px; border-radius:14px; background:var(--slate-700);
-    border:1px solid var(--slate-border); display:flex; align-items:center; justify-content:center;
-    color:var(--text-1); position:relative;
-  }
-  .near-me-btn svg{width:18px; height:18px;}
-  .near-me-btn.active{background:var(--lime); border-color:var(--lime); color:var(--lime-ink);}
-  .near-me-btn.loading svg{animation:spin 1s linear infinite;}
-  @keyframes spin{to{transform:rotate(360deg);}}
-
-  /* ---------- SORT SEGMENTED ---------- */
-  .sort-scroll{display:flex; gap:8px; overflow-x:auto; margin-top:14px; padding-bottom:2px;}
-  .sort-chip{
-    flex:none; display:flex; align-items:center; gap:6px; padding:9px 14px; border-radius:20px;
-    font-size:12.5px; font-weight:700; background:var(--slate-700); border:1px solid var(--slate-border);
-    color:var(--text-1); white-space:nowrap;
-  }
-  .sort-chip.active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
-  .sort-chip svg{width:13px; height:13px;}
-
-  /* ---------- MAP CONTAINERS ---------- */
-  .map-wrap{
-    border-radius:var(--radius-l); overflow:hidden; border:1px solid var(--slate-border);
-    height:420px; position:relative; background:var(--slate-700);
-  }
-  .map-wrap .leaflet-container{background:var(--bg-0); font-family:var(--font-body);}
-  .map-count-pill{
-    position:absolute; top:12px; left:12px; z-index:500; background:rgba(16,21,28,.86);
-    backdrop-filter:blur(10px); color:var(--text-0); font-size:12px; font-weight:700;
-    padding:8px 13px; border-radius:20px; border:1px solid rgba(255,255,255,.1);
-  }
-  .sheet-map{
-    height:160px; border-radius:16px; overflow:hidden; margin-top:18px;
-    border:1px solid var(--slate-border);
-  }
+  .icon-action-btn svg{width:15px; height:15px;}
+  .icon-action-btn.fav-active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
+  .sheet-map{height:160px; border-radius:16px; overflow:hidden; margin-top:18px; border:1px solid var(--slate-border);}
   .sheet-map .leaflet-container{background:var(--slate-700);}
 
-  /* Leaflet marker: круглая лаймовая метка с ценой */
+  /* Leaflet marker: круглая лаймовая метка с ценой + кластеры */
   .price-marker{
     background:var(--ink); color:var(--lime); font-family:var(--font-display); font-weight:800;
     font-size:11.5px; padding:6px 10px; border-radius:12px; white-space:nowrap;
@@ -462,18 +507,25 @@
     transform:translate(-50%,-100%);
   }
   .price-marker.mine{border-color:var(--sky); color:var(--sky);}
-  .leaflet-popup-content-wrapper{
-    background:var(--paper); border-radius:16px; padding:0; overflow:hidden;
+  .cluster-marker{
+    width:44px; height:44px; border-radius:50%; background:var(--lime); color:var(--lime-ink);
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-family:var(--font-display);
+    font-size:14px; border:3px solid var(--bg-0); box-shadow:0 8px 18px -6px rgba(216,255,62,.6);
   }
+  .me-marker{
+    width:18px; height:18px; border-radius:50%; background:var(--sky); border:3px solid #fff;
+    box-shadow:0 0 0 6px rgba(127,183,255,.28);
+  }
+  .leaflet-popup-content-wrapper{background:var(--paper); border-radius:16px; padding:0; overflow:hidden;}
   .leaflet-popup-content{margin:0; width:220px !important;}
   .leaflet-popup-tip{background:var(--paper);}
   .map-popup{cursor:pointer;}
-  .map-popup .mp-photo{height:90px; background:var(--slate-500) center/cover no-repeat;}
+  .map-popup .mp-photo{height:90px; position:relative;}
   .map-popup .mp-body{padding:10px 12px;}
   .map-popup .mp-title{font-size:12.5px; font-weight:800; color:var(--ink); line-height:1.3;}
   .map-popup .mp-price{font-size:12px; font-weight:800; color:var(--ink-soft); margin-top:3px;}
-  .leaflet-control-zoom a{background:var(--slate-700) !important; color:var(--text-0) !important; border-color:var(--slate-border) !important;}
-  .leaflet-control-attribution{background:rgba(16,21,28,.7) !important; color:var(--text-1) !important;}
+  .leaflet-control-zoom{display:none;} /* заменено собственными круглыми кнопками */
+  .leaflet-control-attribution{background:rgba(16,21,28,.7) !important; color:var(--text-1) !important; font-size:9px !important;}
   .leaflet-control-attribution a{color:var(--text-1) !important;}
 
   /* ---------- FAVORITE HEART + CARD BADGES ---------- */
@@ -488,24 +540,13 @@
   .photo-count-pill{
     font-size:9.5px; font-weight:800; padding:4px 7px; border-radius:8px;
     background:rgba(20,27,36,.72); color:#fff; display:flex; align-items:center; gap:3px;
-    position:absolute; bottom:8px; left:8px;
+    position:absolute; bottom:8px; left:8px; z-index:2;
   }
   .photo-count-pill svg{width:10px; height:10px;}
   .new-badge{
     position:absolute; top:8px; left:8px; font-size:9px; font-weight:800; letter-spacing:.03em;
-    background:var(--lime); color:var(--lime-ink); padding:4px 8px; border-radius:8px;
+    background:var(--lime); color:var(--lime-ink); padding:4px 8px; border-radius:8px; z-index:2;
   }
-  .listing-photo{position:relative;}
-
-  /* ---------- SHEET EXTRA ACTIONS ---------- */
-  .sheet-secondary-actions{display:flex; gap:10px; margin-top:10px;}
-  .icon-action-btn{
-    flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
-    padding:12px; border-radius:14px; font-weight:700; font-size:12.5px;
-    background:var(--slate-700); border:1px solid var(--slate-border); color:var(--text-0);
-  }
-  .icon-action-btn svg{width:15px; height:15px;}
-  .icon-action-btn.fav-active{background:var(--lime); color:var(--lime-ink); border-color:var(--lime);}
 
   /* ---------- DIAGNOSTIC BANNER ---------- */
   .diag-banner{
@@ -545,20 +586,17 @@
     <!-- ================= HOME ================= -->
     <section class="screen active" id="screen-home">
 
-      <div class="hero">
-        <div class="hero-badge"><b id="heroCount">–</b><span>ОБЪЯВЛ.</span></div>
-        <div class="hero-copy">
-          <div class="hero-eyebrow"><i></i>ОБНОВЛЯЕТСЯ В РЕАЛЬНОМ ВРЕМЕНИ</div>
-          <h1>Жильё в Италии,<br>подобранное по вкусу</h1>
-          <p>Комнаты, квартиры и соседи — смотрите актуальные варианты, ничего добавлять не нужно.</p>
-        </div>
-      </div>
-
-      <div class="stat-glance" onclick="openHomeMap()">
+      <!-- Начинается сразу с "ближайшего города" — большой круг со счётчиком убран -->
+      <div class="stat-glance">
         <div class="stat-glance-top">
           <div>
-            <span class="sg-label">Ближайший город</span>
-            <div class="sg-city" id="sgCity">—</div>
+            <div class="sg-label-row">
+              <span class="sg-label">Ближайший город</span>
+              <button class="sg-locate-btn" id="sgLocateBtn" onclick="detectNearestCity()" aria-label="Определить местоположение">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+              </button>
+            </div>
+            <div class="sg-city" id="sgCity" onclick="goTab('search')">—</div>
           </div>
           <div class="sg-count-wrap">
             <b id="sgCount">0</b>
@@ -566,7 +604,7 @@
           </div>
         </div>
         <div class="stat-glance-bottom">
-          <div class="sg-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/></svg>Смотреть на карте</div>
+          <div class="sg-chip" onclick="openHomeMap()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/></svg>Смотреть на карте</div>
           <div class="sg-range" id="sgRange">€ — · —</div>
         </div>
       </div>
@@ -591,63 +629,45 @@
       <div class="listing-grid" id="homeList"></div>
     </section>
 
-    <!-- ================= SEARCH ================= -->
+    <!-- ================= SEARCH (карта на весь экран + шторка с результатами) ================= -->
     <section class="screen" id="screen-search">
-      <div class="section-title" style="margin-top:20px;"><h2>Поиск жилья</h2></div>
 
-      <div class="searchbar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="searchInput" placeholder="Например: Rome, Studio…" oninput="applyFilters()" />
-      </div>
-
-      <div class="filter-block">
-        <div class="filter-row" style="flex-direction:column; align-items:stretch; gap:8px;">
-          <span class="filter-label">Город</span>
-          <select class="range-input" id="fCity" onchange="applyFilters()">
-            <option value="">Любой</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="filter-block">
-        <span class="filter-label">Тип размещения</span>
-        <div class="segmented" id="fRoom" style="margin-top:10px; flex-wrap:wrap;"></div>
-      </div>
-
-      <div class="filter-block">
-        <div class="filter-row">
-          <span class="filter-label">Бюджет, €/мес</span>
-        </div>
-        <div class="range-row">
-          <input class="range-input" id="fMin" type="number" placeholder="от" oninput="applyFilters()" />
-          <span style="color:var(--text-1)">—</span>
-          <input class="range-input" id="fMax" type="number" placeholder="до" oninput="applyFilters()" />
-        </div>
-      </div>
-
-      <div class="sort-scroll" id="sortChips"></div>
-
-      <div class="section-title" style="margin-bottom:0;"><h2 id="searchCount">Результаты</h2></div>
-      <div class="view-toggle-row">
-        <div class="view-toggle">
-          <button id="viewListBtn" class="active" onclick="setResultsView('list')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            Список
-          </button>
-          <button id="viewMapBtn" onclick="setResultsView('map')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-            Карта
-          </button>
-        </div>
-        <button class="near-me-btn" id="nearMeBtn" onclick="toggleNearMe()" aria-label="Рядом со мной">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-        </button>
-      </div>
-
-      <div class="listing-grid" id="searchList" style="margin-top:14px;"></div>
-      <div class="map-wrap" id="searchMapWrap" style="display:none; margin-top:14px;">
-        <span class="map-count-pill" id="mapCountPill">0 объявлений</span>
+      <div class="search-map-screen" id="searchMapScreen">
         <div id="searchMap" style="height:100%;"></div>
+
+        <div class="map-top-row">
+          <span class="map-count-pill" id="mapCountPill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/></svg>
+            0 объявлений
+          </span>
+          <button class="filter-fab" onclick="openFilterSheet()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="var(--lime-ink)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--lime-ink)"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="11" cy="18" r="2" fill="var(--lime-ink)"/></svg>
+            Фильтры
+            <span class="fab-badge" id="filterBadge" style="display:none">0</span>
+          </button>
+        </div>
+
+        <div class="map-side-controls">
+          <button class="map-round-btn" id="nearMeBtn" onclick="toggleNearMe()" aria-label="Моё местоположение">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          </button>
+          <button class="map-round-btn" onclick="fitAllMarkers()" aria-label="Показать все объявления">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Плавающая шторка результатов: свёрнута по умолчанию (горизонтальная лента), тап — разворачивает список -->
+      <div class="results-drawer" id="resultsDrawer">
+        <div class="drawer-handle" onclick="toggleDrawer()">
+          <div class="drawer-grip"></div>
+          <div class="drawer-count-row">
+            <b id="drawerCount">Ищем варианты…</b>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg>
+          </div>
+        </div>
+        <div class="drawer-peek-scroll" id="drawerPeek"></div>
+        <div class="drawer-full-list" id="drawerFull"></div>
       </div>
     </section>
 
@@ -657,46 +677,51 @@
       <div class="listing-grid" id="notifyList" style="gap:10px;"></div>
     </section>
 
-    <!-- ================= PROFILE ================= -->
+    <!-- ================= PROFILE (переработан) ================= -->
     <section class="screen" id="screen-profile">
-      <div class="profile-head">
-        <img id="profAvatarImg" class="profile-avatar" style="display:none" />
-        <div id="profAvatarFallback" class="profile-avatar">?</div>
+      <div class="profile-hero">
+        <div class="avatar-ring">
+          <img id="profAvatarImg" class="profile-avatar" style="display:none" />
+          <div id="profAvatarFallback" class="profile-avatar">?</div>
+        </div>
         <h1 id="profName">Гость</h1>
-        <div class="handle" id="profHandle">—</div>
+        <div class="handle-chip" id="profHandle">—</div>
       </div>
 
-      <div class="stat-row">
-        <div class="stat-card"><b id="statTotal">0</b><span>ВСЕГО</span></div>
-        <div class="stat-card"><b id="statActive">0</b><span>ОПУБЛИКОВАНО</span></div>
-        <div class="stat-card"><b id="statPending">0</b><span>НА МОДЕРАЦИИ</span></div>
-        <div class="stat-card"><b id="statFavorites">0</b><span>ИЗБРАННОЕ</span></div>
+      <div class="profile-stats-card">
+        <div class="ps-item"><b id="statTotal">0</b><span>Всего</span></div>
+        <div class="ps-div"></div>
+        <div class="ps-item"><b id="statActive">0</b><span>Опубл.</span></div>
+        <div class="ps-div"></div>
+        <div class="ps-item"><b id="statPending">0</b><span>Модер.</span></div>
+        <div class="ps-div"></div>
+        <div class="ps-item"><b id="statFavorites">0</b><span>Избранное</span></div>
       </div>
 
       <div class="section-title"><h2>Избранное</h2><span class="link" id="favCountLink"></span></div>
-      <div class="listing-grid" id="favoritesList"></div>
+      <div class="fav-scroll" id="favoritesList"></div>
 
       <div class="section-title"><h2>Мои объявления</h2></div>
       <div class="listing-grid" id="myListingsList"></div>
 
       <div class="section-title"><h2>Настройки</h2></div>
-      <div class="settings-list">
-        <div class="settings-item" onclick="toggleSetting('notif')">
+      <div class="settings-group">
+        <div class="settings-row" onclick="toggleSetting('notif')">
           <div class="settings-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
-          <div class="settings-text"><b>Уведомления о новых объявлениях</b><span>Присылать по сохранённым фильтрам</span></div>
+          <div class="settings-text"><b>Новые объявления</b><span>Уведомлять по сохранённым фильтрам</span></div>
           <div class="switch on" id="switchNotif"></div>
         </div>
-        <div class="settings-item" onclick="toggleSetting('haptics')">
+        <div class="settings-row" onclick="toggleSetting('haptics')">
           <div class="settings-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 18h.01"/></svg></div>
           <div class="settings-text"><b>Вибрация при нажатиях</b><span>Тактильный отклик в интерфейсе</span></div>
           <div class="switch on" id="switchHaptics"></div>
         </div>
-        <div class="settings-item" onclick="openBotChat()">
+        <div class="settings-row" onclick="openBotChat()">
           <div class="settings-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20a8 8 0 1 0-6.9-4"/><path d="m2 22 3.1-6"/></svg></div>
           <div class="settings-text"><b>Разместить объявление</b><span>Откроется в чате с ботом</span></div>
           <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
         </div>
-        <div class="settings-item" onclick="openSupport()">
+        <div class="settings-row" onclick="openSupport()">
           <div class="settings-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4"/><path d="M12 17h.01"/></svg></div>
           <div class="settings-text"><b>Поддержка</b><span>Ответим в течение дня</span></div>
           <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -744,12 +769,62 @@
     <div class="sheet-scroll" id="sheetContent"></div>
   </div>
 
+  <!-- ================= FILTER SHEET ("расширенный поиск") ================= -->
+  <div class="sheet-backdrop" id="filterSheetBackdrop" onclick="closeFilterSheet()"></div>
+  <div class="sheet filter-sheet" id="filterSheet">
+    <button class="close-btn" onclick="closeFilterSheet()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+    <div class="sheet-grip"></div>
+    <div class="sheet-scroll">
+      <div class="filter-sheet-title">
+        <h2>Расширенный поиск</h2>
+        <span class="filter-reset" onclick="resetFilters()">Сбросить</span>
+      </div>
+
+      <div class="searchbar" style="margin-top:0;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" placeholder="Например: Rome, Studio…" oninput="applyFilters()" />
+      </div>
+
+      <div class="filter-block">
+        <div class="filter-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+          <span class="filter-label">Город</span>
+          <select class="range-input" id="fCity" onchange="applyFilters()">
+            <option value="">Любой</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-block">
+        <span class="filter-label">Тип размещения</span>
+        <div class="segmented" id="fRoom" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="filter-block">
+        <div class="filter-row"><span class="filter-label">Бюджет, €/мес</span></div>
+        <div class="range-row">
+          <input class="range-input" id="fMin" type="number" placeholder="от" oninput="applyFilters()" />
+          <span style="color:var(--text-1)">—</span>
+          <input class="range-input" id="fMax" type="number" placeholder="до" oninput="applyFilters()" />
+        </div>
+      </div>
+
+      <div class="filter-block">
+        <span class="filter-label">Сортировка</span>
+        <div class="sort-scroll" id="sortChips" style="margin-top:10px;"></div>
+      </div>
+
+      <button class="apply-btn" id="applyFilterBtn" onclick="closeFilterSheet()">Показать результаты</button>
+    </div>
+  </div>
+
 </div>
 
 <script>
 /* =========================================================================
    ITALY HOUSING · Telegram Mini App
-   Только просмотр: поиск, все объявления, профиль (данные из Telegram),
+   Только просмотр: карта/поиск, все объявления, профиль (данные из Telegram),
    "мои объявления" (счётчик и список из Firestore), уведомления, настройки.
    Данные читаются из той же коллекции Firestore "listings", что использует
    основной Telegram-бот (см. italy_housing_bot.py) — схема полей идентична.
@@ -757,8 +832,6 @@
 
 // ---------- 1. FIREBASE ----------
 // ⚠️ Вставьте сюда конфиг своего проекта Firebase (Project settings → General → Your apps → Web app).
-// Это НЕ файл serviceAccountKey.json бота — тот секретный и сюда не идёт. Нужен именно
-// публичный client-side конфиг веб-приложения Firebase (apiKey тут открытый и не секретный).
 const firebaseConfig = {
   apiKey: "AIzaSyAMQiC3mT8TmnpeU34piR4Vugq3QT4X_So",
   authDomain: "italy-rent.firebaseapp.com",
@@ -768,15 +841,46 @@ const firebaseConfig = {
   messagingSenderId: "712654556706",
   appId: "1:712654556706:web:6a1bf74096c5110129847b"
 };
-// ⚠️ Укажите юзернейм своего бота (без @) — используется для кнопок
-// "Разместить объявление", "Управлять в боте" и "Поддержка".
+// ⚠️ Юзернейм бота (без @) и поддержки — используются кнопками ниже.
 const BOT_USERNAME = "YOUR_BOT_USERNAME";
 const SUPPORT_USERNAME = "YOUR_SUPPORT_USERNAME";
+
+// ⚠️ ФОТО: бот сохраняет в Firestore Telegram file_id (см. italy_housing_bot.py, публикация
+// объявления шлёт message.photo[-1].file_id), а НЕ публичную ссылку на картинку. file_id
+// нельзя открыть напрямую в браузере — его можно превратить в файл только через Bot API
+// методом getFile, а это требует секретный BOT_TOKEN, которому нет места в открытом
+// клиентском коде мини-приложения. Поэтому "из коробки" веб-версия фото показать не может —
+// это не баг вёрстки, а архитектурный момент. Два рабочих решения:
+//   1) (рекомендуется) в боте, сразу после публикации/одобрения объявления, скачать фото
+//      через Bot API и загрузить их в Firebase Storage, а в Firestore писать уже публичный
+//      download-URL вместо file_id.
+//   2) Поднять маленькую serverless-функцию (Cloud Function/Vercel/Cloudflare Worker) с
+//      вашим BOT_TOKEN внутри, которая по file_id вызывает getFile и отдаёт картинку/редирект.
+//      Впишите её адрес сюда — мини-апп сам начнёт им пользоваться:
+const PHOTO_PROXY_URL = ""; // например "https://europe-west1-YOUR_PROJECT.cloudfunctions.net/tgPhoto"
 
 const FIREBASE_NOT_CONFIGURED = firebaseConfig.apiKey === "YOUR_API_KEY" || !firebaseConfig.apiKey;
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const NON_DIGIT_RE = /\D/g;
+
+// Возвращает реальный <img src> для значения из listing.photos[i]. Если это уже полноценная
+// ссылка (http/https) — используем как есть. Если это "голый" Telegram file_id и настроен
+// PHOTO_PROXY_URL — идём через прокси. Иначе честно возвращаем null, и карточка покажет
+// аккуратный плейсхолдер вместо битой картинки.
+function photoSrc(p){
+  if (!p) return null;
+  if (/^https?:\/\//i.test(p)) return p;
+  if (PHOTO_PROXY_URL) return `${PHOTO_PROXY_URL}?file_id=${encodeURIComponent(p)}`;
+  return null;
+}
+const HOME_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>`;
+// HTML-фрагмент для превью фото объявления: плейсхолдер + картинка поверх (если есть), с
+// авто-скрытием сломанной картинки через onerror.
+function photoBlockHTML(l){
+  const src = l.photos && l.photos.length ? photoSrc(l.photos[0]) : null;
+  return `<div class="lp-placeholder">${HOME_ICON_SVG}</div>${src ? `<img class="lp-img" src="${src}" loading="lazy" onerror="this.remove()" />` : ""}`;
+}
 
 // ---------- 2. TELEGRAM WEBAPP ----------
 const tg = window.Telegram?.WebApp;
@@ -788,7 +892,10 @@ function initTelegram(){
   tg.expand();
   try { tg.setHeaderColor?.("#141b24"); } catch(e){}
   try { tg.setBackgroundColor?.("#141b24"); } catch(e){}
-  tg.BackButton?.onClick(() => closeSheet());
+  tg.BackButton?.onClick(() => {
+    if (filterSheetOpenState) return closeFilterSheet();
+    if (document.getElementById("sheet").classList.contains("open")) return closeSheet();
+  });
   tgUser = tg.initDataUnsafe?.user || null;
 }
 
@@ -841,9 +948,8 @@ const ROOM_TYPES = ["Single","Double","Triple","Studio","Whole apartment","Bed p
 const ROOM_LABEL_RU = {Single:"Отдельная",Double:"Двухместная",Triple:"Трёхместная",Studio:"Студия",
   "Whole apartment":"Вся квартира","Bed place":"Койко-место"};
 
-// Координаты городов — используются как запасной вариант для карты, если у
-// объявления нет собственных lat/lng (в схему бота можно добавить эти поля,
-// но мини-апп корректно работает и без них).
+// Координаты городов — запасной вариант для карты, если у объявления нет собственных
+// address_lat/address_lng (бот их сохраняет при публикации, см. italy_housing_bot.py).
 const CITY_COORDS = {
   Rome:[41.9028,12.4964], Milan:[45.4642,9.19], Bologna:[44.4949,11.3426],
   Turin:[45.0703,7.6869], Florence:[43.7696,11.2558], Naples:[40.8518,14.2681],
@@ -858,23 +964,23 @@ let filters = {city:"", room:"", min:"", max:"", q:""};
 let settings = {notif:true, haptics:true};
 let favorites = new Set();    // id избранных объявлений (синхронизировано с Firestore)
 let sortMode = "new";         // new | price_asc | price_desc | near
-let userLoc = null;           // {lat,lng} — геопозиция, если пользователь включил "рядом со мной"
-let resultsView = "list";     // list | map
-let searchMap = null, homeMapReady = false;
-let searchMarkers = [];
+let userLoc = null;           // [lat,lng] — геопозиция, если пользователь включил "рядом со мной"
+let drawerExpanded = false;
+let filterSheetOpenState = false;
+let searchMap = null, clusterGroup = null, meMarker = null;
 
 // ---------- 4. FIRESTORE LOADERS ----------
 function loadListings(){
-  const grids = [document.getElementById("homeList"), document.getElementById("searchList")];
+  const grids = [document.getElementById("homeList")];
   grids.forEach(g => g.innerHTML = skeletonHTML(3));
-  showDiagBanner(); // покажет предупреждение, если Firebase ещё не настроен
+  document.getElementById("drawerCount").textContent = "Ищем варианты…";
+  showDiagBanner();
 
-  if (FIREBASE_NOT_CONFIGURED) return; // не дёргаем Firestore с фейковым конфигом
+  if (FIREBASE_NOT_CONFIGURED) return;
 
   db.collection("listings").where("active","==",true)
     .onSnapshot(snap => {
       allListings = snap.docs.map(d => ({id:d.id, ...d.data()}));
-      document.getElementById("heroCount").textContent = allListings.length;
       hideDiagBanner();
       renderCityChips();
       renderFilterOptions();
@@ -882,7 +988,6 @@ function loadListings(){
       renderStatGlance();
       renderHome();
       applyFilters();
-      if (mapTabInited) updateMapTab();
       geocodeMissingListings();
     }, err => {
       console.error("listings snapshot error", err);
@@ -897,8 +1002,6 @@ function loadListings(){
 }
 
 // ---------- 4a. DIAGNOSTICS ----------
-// Отвечает на вопрос "почему приложение ничего не находит": показывает точную причину,
-// а не просто пустой экран.
 function showDiagBanner(err){
   const el = document.getElementById("diagBanner");
   if (!el) return;
@@ -943,14 +1046,15 @@ function loadMyListings(){
 }
 
 // ---------- 4b. GEO HELPERS + GEOCODING ----------
-// Собственные lat/lng объявления — приоритет. Если их нет, но адрес геокодирован
-// (через geoCache, см. ниже) — используем найденную точку. Если и этого нет —
+// Приоритет координат: собственные address_lat/address_lng объявления (их бот сохраняет
+// при публикации через Nominatim) → результат геокодирования по адресу в этой сессии →
 // стабильный джиттер вокруг центра города, чтобы карта не выглядела пустой.
-let geoCache = {};           // id -> [lat,lng], результаты геокодирования (в этой сессии)
+let geoCache = {};
 let geocodingQueue = [];
 let geocodingBusy = false;
 
 function getCoords(l){
+  if (typeof l.address_lat === "number" && typeof l.address_lng === "number") return [l.address_lat, l.address_lng];
   if (typeof l.lat === "number" && typeof l.lng === "number") return [l.lat, l.lng];
   if (geoCache[l.id]) return geoCache[l.id];
   const base = CITY_COORDS[l.city];
@@ -972,12 +1076,9 @@ function haversineKm(a, b){
   return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1-s));
 }
 
-// Уточняет реальные координаты по адресу через Nominatim (OpenStreetMap, бесплатно,
-// без ключа). Результаты кэшируются в Firestore ("geocache"), чтобы не бить по API
-// повторно — сначала проверяем кэш, и только если пусто — идём в сеть, с троттлингом
-// 1 запрос/сек (требование политики использования Nominatim).
 function geocodeMissingListings(){
   const targets = allListings.filter(l =>
+    !(typeof l.address_lat === "number" && typeof l.address_lng === "number") &&
     !(typeof l.lat === "number" && typeof l.lng === "number") &&
     !geoCache[l.id] && l.address && l.city
   );
@@ -993,10 +1094,10 @@ async function processGeocodeQueue(){
       const coords = await geocodeOne(l);
       if (coords){
         geoCache[l.id] = coords;
-        onGeocodeResolved(l.id, coords);
+        onGeocodeResolved(l.id);
       }
     } catch(e){ /* тихо пропускаем — останется fallback на центр города */ }
-    await new Promise(r => setTimeout(r, 1100)); // не чаще 1 запроса/сек
+    await new Promise(r => setTimeout(r, 1100)); // не чаще 1 запроса/сек (политика Nominatim)
   }
   geocodingBusy = false;
 }
@@ -1023,10 +1124,9 @@ async function geocodeOne(l){
 function geoCacheKey(city, address){
   return hashStr(`${city}|${address}`.toLowerCase()).toString(36);
 }
-function onGeocodeResolved(id, coords){
-  // точечно обновляем маркер на активной карте, не перестраивая всё
-  if (searchMap) updateSearchMap(sortListings(currentFilteredList()));
-  if (mapTabInited) updateMapTab();
+function onGeocodeResolved(id){
+  // точечно обновляем карту/шторку/открытую карточку, не перестраивая всё с нуля
+  if (searchMap) updateSearchMap(currentFilteredList());
   if (currentSheetId === id) openListing(id);
 }
 function currentFilteredList(){
@@ -1035,6 +1135,10 @@ function currentFilteredList(){
     if (filters.room && l.room !== filters.room) return false;
     if (filters.min && (l.price||0) < Number(filters.min)) return false;
     if (filters.max && (l.price||0) > Number(filters.max)) return false;
+    if (filters.q){
+      const hay = `${l.city||""} ${l.room||""} ${l.housing_type||""} ${l.address||""} ${l.description||""}`.toLowerCase();
+      if (!hay.includes(filters.q)) return false;
+    }
     return true;
   }));
 }
@@ -1073,12 +1177,15 @@ function pickCategoryFromHome(room){
   applyFilters();
 }
 
+// "Ближайший город" — если пользователь один раз определил геопозицию (кнопка-таргет),
+// используем её и реально ближайший к нему город из CITY_COORDS; иначе — город с
+// наибольшим числом активных объявлений (разумный дефолт для первого показа).
 function renderStatGlance(){
   const cityEl = document.getElementById("sgCity");
   const countEl = document.getElementById("sgCount");
   const rangeEl = document.getElementById("sgRange");
   if (!cityEl) return;
-  const city = filters.city || mostCommonCity() || "Италия";
+  const city = filters.city || nearestCityName() || mostCommonCity() || "Италия";
   const inCity = filters.city ? allListings.filter(l => l.city===filters.city) : allListings;
   cityEl.textContent = city;
   countEl.textContent = inCity.length;
@@ -1089,11 +1196,41 @@ function renderStatGlance(){
     rangeEl.textContent = "€ —";
   }
 }
+function nearestCityName(){
+  if (!userLoc) return null;
+  let best = null, bestDist = Infinity;
+  for (const [city, coords] of Object.entries(CITY_COORDS)){
+    const d = haversineKm(userLoc, coords);
+    if (d < bestDist){ bestDist = d; best = city; }
+  }
+  return best;
+}
 function mostCommonCity(){
   const counts = {};
   allListings.forEach(l => { if (l.city) counts[l.city] = (counts[l.city]||0)+1; });
   const sorted = Object.entries(counts).sort((a,b) => b[1]-a[1]);
   return sorted[0]?.[0];
+}
+function detectNearestCity(){
+  const btn = document.getElementById("sgLocateBtn");
+  if (!navigator.geolocation){
+    tg?.showAlert?.("Геолокация недоступна в этом браузере.");
+    return;
+  }
+  btn.classList.add("loading");
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLoc = [pos.coords.latitude, pos.coords.longitude];
+      btn.classList.remove("loading");
+      haptic("medium");
+      renderStatGlance();
+    },
+    () => {
+      btn.classList.remove("loading");
+      tg?.showAlert?.("Не удалось определить местоположение. Проверьте разрешения.");
+    },
+    {timeout:8000}
+  );
 }
 
 function renderCityChips(){
@@ -1107,7 +1244,8 @@ function pickCity(c){
   filters.city = c;
   haptic("light");
   renderCityChips();
-  document.getElementById("fCity").value = c;
+  const fCity = document.getElementById("fCity");
+  if (fCity) fCity.value = c;
   renderHome();
   renderStatGlance();
   applyFilters();
@@ -1120,12 +1258,37 @@ function renderHome(){
     : emptyHTML("Пока пусто", "По этому городу ещё нет объявлений — загляните позже.");
 }
 
-// ---------- 6. RENDER: SEARCH ----------
+// ---------- 6. FILTER SHEET ("расширенный поиск") ----------
+function openFilterSheet(){
+  filterSheetOpenState = true;
+  document.getElementById("filterSheetBackdrop").classList.add("open");
+  document.getElementById("filterSheet").classList.add("open");
+  tg?.BackButton?.show();
+}
+function closeFilterSheet(){
+  filterSheetOpenState = false;
+  document.getElementById("filterSheetBackdrop").classList.remove("open");
+  document.getElementById("filterSheet").classList.remove("open");
+  if (!document.getElementById("sheet").classList.contains("open")) tg?.BackButton?.hide();
+}
+function resetFilters(){
+  filters = {city:"", room:"", min:"", max:"", q:""};
+  document.getElementById("searchInput").value = "";
+  document.getElementById("fCity").value = "";
+  document.getElementById("fMin").value = "";
+  document.getElementById("fMax").value = "";
+  sortMode = "new";
+  haptic("light");
+  renderFilterOptions();
+  applyFilters();
+}
+
 function renderFilterOptions(){
   const citySel = document.getElementById("fCity");
   const cities = [...new Set(allListings.map(l => l.city).filter(Boolean))];
   const list = cities.length ? cities : CITIES;
   citySel.innerHTML = `<option value="">Любой</option>` + list.map(c => `<option value="${c}">${c}</option>`).join("");
+  citySel.value = filters.city;
 
   const roomWrap = document.getElementById("fRoom");
   roomWrap.innerHTML = [["", "Любой"], ...ROOM_TYPES.map(r => [r, ROOM_LABEL_RU[r] || r])]
@@ -1138,31 +1301,30 @@ function pickRoom(r){
   applyFilters();
 }
 
+function activeFilterCount(){
+  let n = 0;
+  if (filters.city) n++;
+  if (filters.room) n++;
+  if (filters.min) n++;
+  if (filters.max) n++;
+  if (filters.q) n++;
+  return n;
+}
+
 function applyFilters(){
-  filters.city = document.getElementById("fCity")?.value || filters.city;
+  filters.city = document.getElementById("fCity")?.value ?? filters.city;
   filters.min = document.getElementById("fMin")?.value || "";
   filters.max = document.getElementById("fMax")?.value || "";
   filters.q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
 
-  let list = allListings.filter(l => {
-    if (filters.city && l.city !== filters.city) return false;
-    if (filters.room && l.room !== filters.room) return false;
-    if (filters.min && (l.price||0) < Number(filters.min)) return false;
-    if (filters.max && (l.price||0) > Number(filters.max)) return false;
-    if (filters.q){
-      const hay = `${l.city||""} ${l.room||""} ${l.housing_type||""} ${l.address||""} ${l.description||""}`.toLowerCase();
-      if (!hay.includes(filters.q)) return false;
-    }
-    return true;
-  });
+  const list = currentFilteredList();
 
-  list = sortListings(list);
+  const n = activeFilterCount();
+  const badge = document.getElementById("filterBadge");
+  badge.style.display = n ? "flex" : "none";
+  badge.textContent = n;
 
-  document.getElementById("searchCount").textContent = `Результаты · ${list.length}`;
-  document.getElementById("searchList").innerHTML = list.length
-    ? list.map(cardHTML).join("")
-    : emptyHTML("Ничего не найдено", "Попробуйте изменить город, тип жилья или бюджет.");
-
+  renderDrawer(list);
   updateSearchMap(list);
   renderSortChips();
 }
@@ -1184,7 +1346,6 @@ function sortListings(list){
   return copy;
 }
 
-// ---------- 6b. SORT CHIPS ----------
 const SORT_OPTIONS = [
   ["new", "Сначала новые"],
   ["price_asc", "Дешевле"],
@@ -1205,32 +1366,53 @@ function pickSort(mode){
   applyFilters();
 }
 
-// ---------- 6c. RESULTS VIEW: LIST / MAP ----------
-function setResultsView(view){
-  resultsView = view;
+// ---------- 6b. RESULTS DRAWER ----------
+function toggleDrawer(){
+  drawerExpanded = !drawerExpanded;
   haptic("light");
-  document.getElementById("viewListBtn").classList.toggle("active", view==="list");
-  document.getElementById("viewMapBtn").classList.toggle("active", view==="map");
-  document.getElementById("searchList").style.display = view==="list" ? "flex" : "none";
-  document.getElementById("searchMapWrap").style.display = view==="map" ? "block" : "none";
-  if (view === "map") ensureSearchMap();
+  document.getElementById("resultsDrawer").classList.toggle("expanded", drawerExpanded);
+}
+function renderDrawer(list){
+  document.getElementById("drawerCount").textContent = `${list.length} ${pluralListings(list.length)}`;
+  document.getElementById("drawerPeek").innerHTML = list.length
+    ? list.slice(0,20).map(l => miniCardHTML(l)).join("")
+    : `<div style="padding:4px 0; font-size:12.5px; color:var(--text-1);">Ничего не найдено — попробуйте изменить фильтры</div>`;
+  document.getElementById("drawerFull").innerHTML = list.length
+    ? list.map(l => cardHTML(l)).join("")
+    : emptyHTML("Ничего не найдено", "Попробуйте изменить город, тип жилья или бюджет.");
+}
+function pluralListings(n){
+  const m10 = n%10, m100 = n%100;
+  if (m10===1 && m100!==11) return "объявление";
+  if ([2,3,4].includes(m10) && ![12,13,14].includes(m100)) return "объявления";
+  return "объявлений";
 }
 
+// ---------- 6c. SUPER MAP: init, clustering, controls ----------
 function ensureSearchMap(){
-  if (searchMap) { setTimeout(() => searchMap.invalidateSize(), 50); return; }
-  searchMap = L.map("searchMap", {zoomControl:true, attributionControl:true}).setView([42.5, 12.5], 5.4);
+  if (searchMap) { setTimeout(() => searchMap.invalidateSize(), 60); return; }
+  searchMap = L.map("searchMap", {zoomControl:false, attributionControl:true}).setView([42.5, 12.5], 5.4);
   L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
     attribution: "© OpenStreetMap, © CARTO",
     maxZoom: 19, subdomains:"abcd"
   }).addTo(searchMap);
-  setTimeout(() => searchMap.invalidateSize(), 50);
-  updateSearchMap(sortListings(allListings));
+  clusterGroup = L.markerClusterGroup({
+    iconCreateFunction: cluster => L.divIcon({
+      html: `<div class="cluster-marker">${cluster.getChildCount()}</div>`,
+      className: "", iconSize: [44,44],
+    }),
+    maxClusterRadius: 52,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+  });
+  searchMap.addLayer(clusterGroup);
+  setTimeout(() => searchMap.invalidateSize(), 60);
+  updateSearchMap(currentFilteredList());
 }
 
 function updateSearchMap(list){
-  if (!searchMap) return;
-  searchMarkers.forEach(m => searchMap.removeLayer(m));
-  searchMarkers = [];
+  if (!searchMap || !clusterGroup) return;
+  clusterGroup.clearLayers();
 
   const bounds = [];
   list.forEach(l => {
@@ -1242,39 +1424,41 @@ function updateSearchMap(list){
       html: `<div class="price-marker ${mine?"mine":""}">€${l.price ?? "–"}</div>`,
       iconSize: [0,0],
     });
-    const marker = L.marker(coords, {icon}).addTo(searchMap);
-    const photo = (l.photos && l.photos[0]) ? l.photos[0] : "";
+    const marker = L.marker(coords, {icon});
     marker.bindPopup(`
       <div class="map-popup" onclick="closePopupAndOpen('${l.id}')">
-        <div class="mp-photo" style="${photo?`background-image:url('${photo}')`:""}"></div>
+        <div class="mp-photo">${photoBlockHTML(l)}</div>
         <div class="mp-body">
           <div class="mp-title">${esc(l.housing_type||"Жильё")}, ${esc(ROOM_LABEL_RU[l.room]||l.room||"")}</div>
           <div class="mp-price">€${l.price ?? "–"}/мес · ${esc(l.city||"")}</div>
         </div>
       </div>`);
-    searchMarkers.push(marker);
+    clusterGroup.addLayer(marker);
     bounds.push(coords);
   });
 
-  document.getElementById("mapCountPill").textContent = `${list.length} ${pluralListings(list.length)}`;
-  if (bounds.length) searchMap.fitBounds(bounds, {padding:[36,36], maxZoom:13});
+  document.getElementById("mapCountPill").innerHTML =
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z"/></svg>${list.length} ${pluralListings(list.length)}`;
+  if (bounds.length && !userLoc) searchMap.fitBounds(bounds, {padding:[40,40], maxZoom:13});
 }
 function closePopupAndOpen(id){ openListing(id); }
-function pluralListings(n){
-  const m10 = n%10, m100 = n%100;
-  if (m10===1 && m100!==11) return "объявление";
-  if ([2,3,4].includes(m10) && ![12,13,14].includes(m100)) return "объявления";
-  return "объявлений";
+
+function fitAllMarkers(){
+  haptic("light");
+  const list = currentFilteredList();
+  const bounds = list.map(getCoords).filter(Boolean);
+  if (bounds.length) searchMap.fitBounds(bounds, {padding:[40,40], maxZoom:13});
 }
 
-// ---------- 6d. NEAR ME ----------
 function toggleNearMe(){
   const btn = document.getElementById("nearMeBtn");
   if (userLoc){
     userLoc = null;
     sortMode = "new";
     btn.classList.remove("active");
+    if (meMarker){ searchMap.removeLayer(meMarker); meMarker = null; }
     applyFilters();
+    fitAllMarkers();
     return;
   }
   if (!navigator.geolocation){
@@ -1284,13 +1468,16 @@ function toggleNearMe(){
   btn.classList.add("loading");
   navigator.geolocation.getCurrentPosition(
     pos => {
-      userLoc = {lat: pos.coords.latitude, lng: pos.coords.longitude};
-      userLoc = [userLoc.lat, userLoc.lng];
+      userLoc = [pos.coords.latitude, pos.coords.longitude];
       sortMode = "near";
       btn.classList.remove("loading");
       btn.classList.add("active");
       haptic("medium");
+      if (meMarker) searchMap.removeLayer(meMarker);
+      meMarker = L.marker(userLoc, {icon: L.divIcon({className:"", html:`<div class="me-marker"></div>`, iconSize:[18,18]})}).addTo(searchMap);
+      searchMap.setView(userLoc, 12);
       applyFilters();
+      renderStatGlance();
     },
     () => {
       btn.classList.remove("loading");
@@ -1331,8 +1518,8 @@ function renderFavorites(){
   }
   const list = allListings.filter(l => favorites.has(l.id));
   el.innerHTML = list.length
-    ? list.map(l => cardHTML(l)).join("")
-    : emptyHTML("Пока пусто", "Нажмите на сердечко на карточке объявления, чтобы сохранить его сюда.");
+    ? list.map(l => miniCardHTML(l)).join("")
+    : `<div class="empty" style="padding:32px 20px;"><div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg></div><h3>Пока пусто</h3><p>Нажмите на сердечко на карточке объявления, чтобы сохранить его сюда.</p></div>`;
 }
 
 function toggleFavorite(id){
@@ -1347,9 +1534,6 @@ function toggleFavorite(id){
     favorites: Array.from(favorites),
   }, {merge:true}).catch(()=>{});
 }
-
-// Перерисовывает все места, где могут быть отображены сердечки/счётчики,
-// без полной перезагрузки данных из Firestore.
 function refreshFavoriteUI(){
   renderHome();
   applyFilters();
@@ -1357,17 +1541,15 @@ function refreshFavoriteUI(){
   renderFavorites();
 }
 
-// ---------- 8. CARD TEMPLATE ----------
+// ---------- 8. CARD TEMPLATES ----------
 const STATUS_RU = {pending:"На модерации", approved:"Опубликовано", rejected:"Отклонено"};
-const NEW_WINDOW_HOURS = 48; // объявление считается "новым" первые 48 часов
+const NEW_WINDOW_HOURS = 48;
 function isNewListing(l){
   const ts = l.created_at?.seconds;
   if (!ts) return false;
   return (Date.now()/1000 - ts) < NEW_WINDOW_HOURS*3600;
 }
 function cardHTML(l, ownCard){
-  const photo = (l.photos && l.photos[0]) ? l.photos[0] : "";
-  const bg = photo ? `background-image:url('${photo}')` : "";
   const priceType = l.price_type === "person" ? "/чел" : "";
   const statusLabel = ownCard ? (STATUS_RU[l.status] || "") : "";
   const isFav = favorites.has(l.id);
@@ -1375,7 +1557,8 @@ function cardHTML(l, ownCard){
   const showNew = !ownCard && isNewListing(l);
   return `
     <div class="listing-card" onclick="openListing('${l.id}')">
-      <div class="listing-photo" style="${bg}">
+      <div class="listing-photo card-photo">
+        ${photoBlockHTML(l)}
         ${statusLabel ? `<span class="status">${statusLabel}</span>` : (showNew ? `<span class="new-badge">NEW</span>` : "")}
         ${!ownCard ? `
         <button class="fav-btn ${isFav?"active":""}" onclick="event.stopPropagation(); toggleFavorite('${l.id}')" aria-label="В избранное">
@@ -1399,11 +1582,21 @@ function cardHTML(l, ownCard){
       </div>
     </div>`;
 }
+function miniCardHTML(l){
+  return `
+    <div class="mini-card" onclick="openListing('${l.id}')">
+      <div class="listing-photo">${photoBlockHTML(l)}</div>
+      <div class="mc-body">
+        <div class="mc-title">${esc(l.housing_type||"Жильё")} · ${esc(l.city||"")}</div>
+        <div class="mc-price">€${l.price ?? "–"}/мес</div>
+      </div>
+    </div>`;
+}
 
 function skeletonHTML(n){
   return Array.from({length:n}).map(() => `
     <div class="listing-card" style="background:var(--slate-700)">
-      <div class="listing-photo shimmer" style="width:108px"></div>
+      <div class="listing-photo card-photo shimmer" style="width:108px"></div>
       <div class="listing-body">
         <div class="shimmer" style="height:14px; width:70%; margin-bottom:8px;"></div>
         <div class="shimmer" style="height:11px; width:50%;"></div>
@@ -1428,7 +1621,11 @@ function openListing(id){
   haptic("medium");
   currentSheetId = id;
 
-  const photos = (l.photos && l.photos.length) ? l.photos : [""];
+  const photoUrls = (l.photos || []).map(photoSrc).filter(Boolean);
+  const galleryHTML = photoUrls.length
+    ? photoUrls.map(p => `<div class="gallery-item"><img src="${p}" onerror="this.parentElement.remove()"/></div>`).join("")
+    : `<div class="gallery-item" style="display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.28);">${HOME_ICON_SVG}</div>`;
+
   const priceType = l.price_type === "person" ? "/чел" : l.price_type === "property" ? "/объект" : "";
   const included = l.included ? "Всё включено" : (l.extra_costs ? `Отдельно: ${esc(l.extra_costs)}` : "Оплачивается отдельно");
   const audience = {all:"Для всех", male:"Только для парней", female:"Только для девушек"}[l.gender] || "Для всех";
@@ -1438,7 +1635,7 @@ function openListing(id){
   if (userLoc && coords) distanceLine = ` · ${haversineKm(userLoc, coords).toFixed(1)} км от вас`;
 
   document.getElementById("sheetContent").innerHTML = `
-    <div class="sheet-gallery">${photos.map(p => `<img src="${p}" onerror="this.style.opacity=0"/>`).join("")}</div>
+    <div class="sheet-gallery">${galleryHTML}</div>
     <div class="sheet-price">€${l.price ?? "–"}<small>${priceType}/мес</small></div>
     <h2>${esc(l.housing_type||"Жильё")} · ${esc(ROOM_LABEL_RU[l.room]||l.room||"")}</h2>
     <div class="sheet-loc">📍 ${esc(l.city||"")}${l.address ? ", " + esc(l.address) : ""}${distanceLine}</div>
@@ -1496,7 +1693,7 @@ function openListing(id){
 
 function toggleFavoriteInSheet(id){
   toggleFavorite(id);
-  if (currentSheetId === id) openListing(id); // перерисовать состояние кнопки
+  if (currentSheetId === id) openListing(id);
 }
 
 function shareListing(id){
@@ -1515,7 +1712,7 @@ function shareListing(id){
 function closeSheet(){
   document.getElementById("sheetBackdrop").classList.remove("open");
   document.getElementById("sheet").classList.remove("open");
-  tg?.BackButton?.hide();
+  if (!filterSheetOpenState) tg?.BackButton?.hide();
   if (sheetMapInstance){ sheetMapInstance.remove(); sheetMapInstance = null; }
   currentSheetId = null;
 }
@@ -1535,7 +1732,7 @@ function loadNotifications(){
       document.getElementById("notifyDot").style.display = unread ? "block" : "none";
       document.getElementById("tabNotifyBadge").style.display = unread ? "block" : "none";
       el.innerHTML = items.length ? items.map(n => `
-        <div class="settings-item" style="align-items:flex-start;">
+        <div class="settings-row" style="align-items:flex-start; border-bottom:none;">
           <div class="settings-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></div>
           <div class="settings-text"><b>${esc(n.title || "Новое объявление")}</b><span>${esc(n.body || "")}</span></div>
         </div>`).join("") : emptyHTML("Пока тихо", "Сохраните поиск в боте — и здесь появятся уведомления о новых вариантах.");
@@ -1558,8 +1755,6 @@ function toggleSetting(key){
 function openBotChat(){ tg?.openTelegramLink?.(`https://t.me/${BOT_USERNAME}`); }
 function openSupport(){ tg?.openTelegramLink?.(`https://t.me/${SUPPORT_USERNAME}`); }
 function manageListingInBot(id, action){
-  // action: "edit" | "deactivate" | "delete" — открывает чат с ботом с payload, если бот
-  // поддерживает /start edit_<id> и т.д. Если пока не поддерживает, просто откроет чат.
   tg?.openTelegramLink?.(`https://t.me/${BOT_USERNAME}?start=${action}_${id}`);
 }
 
@@ -1582,7 +1777,6 @@ function loadUserDoc(){
 
 function openHomeMap(){
   goTab("search");
-  setResultsView("map");
 }
 
 // ---------- 12. TABS ----------
@@ -1592,6 +1786,7 @@ function goTab(name){
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   haptic("light");
   window.scrollTo({top:0, behavior:"instant"});
+  if (name === "search") ensureSearchMap();
 }
 
 // ---------- 13. BOOT ----------
