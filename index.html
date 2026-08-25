@@ -700,7 +700,14 @@
       </div>
 
       <!-- Плавающая шторка результатов: свёрнута по умолчанию (горизонтальная лента), тап — разворачивает список -->
-    
+      <div class="results-drawer" id="resultsDrawer">
+        <div class="drawer-handle" onclick="toggleDrawer()">
+          <div class="drawer-grip"></div>
+          <div class="drawer-count-row">
+            <b id="drawerCount">Ищем варианты…</b>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg>
+          </div>
+        </div>
         <div class="drawer-peek-scroll" id="drawerPeek"></div>
         <div class="drawer-full-list" id="drawerFull"></div>
       </div>
@@ -918,13 +925,12 @@
 // ---------- 1. FIREBASE ----------
 // ⚠️ Вставьте сюда конфиг своего проекта Firebase (Project settings → General → Your apps → Web app).
 const firebaseConfig = {
-  apiKey: "AIzaSyAMQiC3mT8TmnpeU34piR4Vugq3QT4X_So",
-  authDomain: "italy-rent.firebaseapp.com",
-  databaseURL: "https://italy-rent-default-rtdb.firebaseio.com",
-  projectId: "italy-rent",
-  storageBucket: "italy-rent.firebasestorage.app",
-  messagingSenderId: "712654556706",
-  appId: "1:712654556706:web:6a1bf74096c5110129847b"
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID",
 };
 // ⚠️ Юзернейм бота (без @) и поддержки — используются кнопками ниже.
 const BOT_USERNAME = "YOUR_BOT_USERNAME";
